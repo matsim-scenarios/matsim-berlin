@@ -3,7 +3,59 @@
 All notable changes to this project will be documented in this file. 
 
 ### 7.2 (unreleased)
-- Plan selection uses **ChangeExpBeta** (the MATSim default) again; the pseudo-random trip error term is disabled
+- Scoring reverted to the **v6.4 model**, reimplemented on top of MATSim core features (#222)
+  - The estimated MXL scoring of v7.0/v7.1 and the package `run.scoring.experimental` have been removed
+  - Removed as well: `BerlinScoringFunctionFactory`, `BerlinScoringModule`, `PrepareTasteVariations`, `OpenBerlinChoiceExperiment`
+  - Per-person mode constant variations are drawn in a pipeline step (`DrawModeConstantVariations`) instead of as a side effect inside the run
+  - The calibration uses the same scoring as the scenario
+  - `OpenBerlinScenario` cleaned up: parameter adaptation and vehicle manipulation removed, emissions config group added
+- **Typical durations per person** instead of duration-binned activity types
+  - Each person carries the typical durations of their activities in the attribute `typicalDurations`, so they also reach the experienced plans
+  - Scored via the core option `scoring.typicalDurationSource` (matsim-libs #5220); persons without own durations fall back to the activity type's value
+  - New preprocessing steps: `EndTimeToDuration`, `SplitWrapAroundActivities`, `RescheduleLatePlans`, `MoveTypicalDurationsToPerson`
+  - `TypicalDurations`, `PersonTypicalDurationCalculator`, `BerlinScoringConfigGroup` and `--allow-config-typical-durations` removed
+- Replanning
+  - Plan selection uses **ChangeExpBeta** (the MATSim default) again; the pseudo-random trip error term is disabled. BestScore remains available via `--plan-selector`
+  - Time mutation: no duration mutation, no initial end time anchor, clamped at the end of the day
+  - Unselected plans are no longer removed
+  - Score explanation and plan inheritance enabled (#200)
+- **dsim** replaces qsim (#223)
+  - Used by the cadyts run, the ASC calibration and the generated run configs; the dsim module mirrors the qsim capacity factors
+  - Partitioning in the v7.2-pre-2.1 dsim config set to `bisect`
+  - Cadyts scale factor under dsim set to 1.5 (comparable congestion to qsim at 3.2)
+- Calibration pipeline (Makefile) produces **v7.2** end to end
+  - ASC calibration integrated; `make prepare` is an alias of `prepare-asc-calibration`
+  - `input/run-config-template.xml` is the run config template; `prepare write-run-config` writes the calibrated mode constants into it
+  - The pipeline is parameterized by sample size; it is built at 25 % and downsampled to the target sample, because jsprit and cadyts do not scale down
+  - ASC calibration: constant learning rate 0.25, at most 0.4 change per trial, starting from the v6.4 constants for 1 %, 3 % and 10 %
+  - Cadyts: commercial car and van agents get the same weight as persons; reroute share 0.1; count scale factor fixed
+  - Commercial traffic: gravity model resistance of v7.1, one plan per tour, cadyts input from commercial traffic v7.0
+  - Long-haul freight fixed and sampled with mode `freight`; freight config moved to `input/freight-config.xml`
+  - Routes of the generated traffic are cleared after generation (they used illegal links)
+- Population and facilities
+  - `init-location-choice` samples from the facilities at the target distance (before, trips came out at 50–75 % of their SrV length) and takes the sample size into account; the detour factor is read from the network
+  - Facilities: boolean gpkg columns are passed to the attraction models; the run fails on features the models cannot get
+- Network: OSM filtering runs in-process with the osmosis libraries from the pom (0.49.2) instead of an external `osmosis` installation
+- Vehicles and emissions
+  - HBEFA vehicle types fixed, incl. engine information for `ride` (#201, #222); new `input/v7.0/berlin-v7.0-vehicleTypes-hbefaFixed.xml`
+  - Emissions module added to the run config template
+- Analysis and dashboards
+  - New `AgentWiseComparison`: per-agent welfare comparison of a policy run against a base run (utils and EUR, split by score components)
+  - New `CommercialTourAnalysis` and `CommercialOdMatrixAnalysis`
+  - New `BerlinSimWrapperRunner` (#196, #197)
+  - Dashboard "Trips (calibration)" compares against the SrV reference
+- Input data and configs
+  - Pipeline inputs are tracked with DVC; DVC version pinned
+  - New run configs: `input/v7.2-pre-2.1/` (1 %, 1 % dsim) and `input/v7.2-pre-3/` (1 %, 3 %, 10 %)
+  - Removed: `input/v6.0` to `input/v6.4`, the v7.0 config and DRT config, `mode_params_estimated.yaml`, the v7.1 configs. They do not match the current code. The v7.0 shapes and vehicle types remain
+  - `OpenBerlinScenarioWrapperTest` runs the v7.2-pre-2.1 config from shared-svn; CI passes the VSP login from the repository secrets
+- Build
+  - Java 21 → 25; MATSim `2026.0-PR3947` → `2027.0-PR5248`
+  - `bicycle` contrib dependency removed; `protobuf-java` pinned to 4.35.1
+  - Dependency updates: poi-ooxml 5.5.1, osm4j-pbf 1.4.1, commons-statistics-distribution 1.3, commons-rng-simple 1.7, jacoco 0.8.14
+  - Checkstyle disabled
+  - Python 3.12; Python packages and SUMO from one `requirements.txt`
+  - Removed scripts: `calibrate_dist.py`, `calibrate_groups.py`, `runEval.sh`, `computeChoices.sh`, `runCalib.sh`
 
 ### 7.0 (2025-11)
 - Major update to scoring function and parameters
