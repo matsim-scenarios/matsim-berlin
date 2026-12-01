@@ -172,6 +172,9 @@ public class OpenBerlinScenario extends MATSimApplication {
 		//TODO inline this?
 		controler.addOverridingModule(new TravelTimeBinding());
 
+		// teleported network modes (ride, bike) keep the travel time of their last routing; update it before each mobsim
+		controler.addOverridingModule(new TeleportedNetworkModeTravelTimeUpdater());
+
 		// ANALYSIS BELOW
 		controler.addOverridingModule(new SimWrapperModule());
 		controler.addOverridingModule(new AbstractModule() {
