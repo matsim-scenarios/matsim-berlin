@@ -127,7 +127,7 @@ public class OpenBerlinScenario extends MATSimApplication {
 		// the following are only for the person subpopulation
 		config.replanning().addStrategySettings(
 			new ReplanningConfigGroup.StrategySettings()
-				.setStrategyName( DefaultStrategy.TimeAllocationMutator_ReRoute )
+				.setStrategyName( DefaultStrategy.TimeAllocationMutator )
 				.setWeight(0.15)
 				.setSubpopulation(SUBPOP_PERSON)
 		);
