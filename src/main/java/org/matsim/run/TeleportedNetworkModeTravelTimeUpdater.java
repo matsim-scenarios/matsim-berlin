@@ -1,10 +1,13 @@
 package org.matsim.run;
 
 import com.google.inject.Inject;
+import com.google.inject.Singleton;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.matsim.api.core.v01.Id;
 import org.matsim.api.core.v01.Scenario;
+import org.matsim.api.core.v01.events.PersonStuckEvent;
+import org.matsim.api.core.v01.events.handler.PersonStuckEventHandler;
 import org.matsim.api.core.v01.network.Link;
 import org.matsim.api.core.v01.network.Network;
 import org.matsim.api.core.v01.population.Leg;
@@ -15,38 +18,59 @@ import org.matsim.core.config.Config;
 import org.matsim.core.config.ConfigUtils;
 import org.matsim.core.config.groups.ControllerConfigGroup;
 import org.matsim.core.controler.AbstractModule;
-import org.matsim.core.controler.events.BeforeMobsimEvent;
-import org.matsim.core.controler.listener.BeforeMobsimListener;
+import org.matsim.core.controler.OutputDirectoryHierarchy;
+import org.matsim.core.controler.events.IterationStartsEvent;
+import org.matsim.core.controler.listener.IterationStartsListener;
 import org.matsim.core.population.algorithms.ParallelPersonAlgorithmUtils;
 import org.matsim.core.population.routes.NetworkRoute;
 import org.matsim.core.router.util.TravelTime;
+import org.matsim.core.utils.io.IOUtils;
 import org.matsim.dsim.DSimConfigGroup;
 import org.matsim.vehicles.Vehicle;
 import org.matsim.vehicles.VehicleUtils;
 import org.matsim.vehicles.Vehicles;
 
-import java.util.HashMap;
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.TreeMap;
+import java.util.concurrent.atomic.DoubleAdder;
+import java.util.concurrent.atomic.LongAdder;
 
 /**
  * Network modes that are not simulated on the network by the mobsim (e.g. ride, bike) are teleported with the travel
  * time stored in their route. That travel time is only computed when the leg is routed and becomes outdated afterwards.
  * <p>
- * Before each mobsim, this module recomputes the travel time of such legs in the selected plans along their existing
- * route, using the currently bound {@link TravelTime} of the mode (i.e. the travel times observed in the last iteration).
- * The link sequence is not changed, i.e. this is no re-route.
- * <p>
+ * At the start of each iteration (except the first), this module recomputes the travel time of such legs in <b>all</b>
+ * plans of every person along their existing route, using the currently bound {@link TravelTime} of the mode, i.e. the
+ * travel times observed in the previous iteration. The link sequence is not changed, i.e. this is no re-route.
+ * <ul>
+ *     <li>All plans are updated because plan selection happens afterwards during replanning; whichever plan gets
+ *     selected, it carries up-to-date travel times.</li>
+ *     <li>This must run before {@code EventsHandlingImpl} resets all event handlers in the before-mobsim step, since
+ *     that also clears the observed travel times. A {@link ResetGuard} fails fast if this is violated.</li>
+ *     <li>The first iteration is skipped because no travel times have been observed yet.</li>
+ *     <li>With the plain {@code TimeAllocationMutator} (without re-route), departure times may change after the update.
+ *     With {@code TimeAllocationMutator_ReRoute} the mutated legs are routed again anyway.</li>
+ * </ul>
  * The computation mirrors {@code NetworkRoutingInclAccessEgressModule}: the departure link is not counted, all route links
  * are evaluated time-dependently, the arrival link is added with its free speed travel time (capped by the vehicle's maximum
  * velocity).
+ * <p>
+ * Per iteration, the ratios of new to old and of new to free speed travel times are logged and written to
+ * {@value #CSV_FILE}. A ratio to free speed of about 1.0 despite congestion indicates that empty travel time data was used.
  */
 public final class TeleportedNetworkModeTravelTimeUpdater extends AbstractModule {
 
+	static final String CSV_FILE = "teleportedNetworkModeTravelTimes.csv";
+
 	@Override
 	public void install() {
+		bind(ResetGuard.class).in(Singleton.class);
+		addEventHandlerBinding().to(ResetGuard.class);
 		addControllerListenerBinding().to(Listener.class);
 	}
 
@@ -69,12 +93,32 @@ public final class TeleportedNetworkModeTravelTimeUpdater extends AbstractModule
 	}
 
 	/**
-	 * Recomputes travel times of all legs in the plan whose mode is contained in {@code travelTimes}.
-	 *
-	 * @return number of legs that were skipped because their departure time is undefined
+	 * Thread-safe aggregate of the updates of one mode.
 	 */
-	static int updatePlan(Plan plan, Map<String, TravelTime> travelTimes, Network network, Vehicles vehicles) {
-		int skipped = 0;
+	static final class ModeStats {
+		final LongAdder legs = new LongAdder();
+		final LongAdder skipped = new LongAdder();
+		/** sum of old route travel times, only legs with a defined old travel time */
+		final DoubleAdder oldTime = new DoubleAdder();
+		/** sum of new route travel times of the legs counted in {@link #oldTime} */
+		final DoubleAdder newTimeWithOld = new DoubleAdder();
+		final DoubleAdder newTime = new DoubleAdder();
+		final DoubleAdder freespeedTime = new DoubleAdder();
+
+		double ratioNewToOld() {
+			return newTimeWithOld.sum() / oldTime.sum();
+		}
+
+		double ratioNewToFreespeed() {
+			return newTime.sum() / freespeedTime.sum();
+		}
+	}
+
+	/**
+	 * Recomputes travel times of all legs in the plan whose mode is contained in {@code travelTimes}.
+	 * Results are added to {@code stats}, which must contain an entry for every mode in {@code travelTimes}.
+	 */
+	static void updatePlan(Plan plan, Map<String, TravelTime> travelTimes, Network network, Vehicles vehicles, Map<String, ModeStats> stats) {
 		for (PlanElement pe : plan.getPlanElements()) {
 			if (!(pe instanceof Leg leg)) {
 				continue;
@@ -84,16 +128,17 @@ public final class TeleportedNetworkModeTravelTimeUpdater extends AbstractModule
 				// mode not affected, or no network route (missing routes are created later by prepareForMobsim)
 				continue;
 			}
+			ModeStats modeStats = stats.get(leg.getMode());
 			if (leg.getDepartureTime().isUndefined()) {
-				skipped++;
+				modeStats.skipped.increment();
 				continue;
 			}
-			updateLeg(leg, route, plan.getPerson(), travelTime, network, vehicles);
+			updateLeg(leg, route, plan.getPerson(), travelTime, network, vehicles, modeStats);
 		}
-		return skipped;
 	}
 
-	private static void updateLeg(Leg leg, NetworkRoute route, Person person, TravelTime travelTime, Network network, Vehicles vehicles) {
+	private static void updateLeg(Leg leg, NetworkRoute route, Person person, TravelTime travelTime, Network network, Vehicles vehicles,
+								  ModeStats stats) {
 		if (route.getStartLinkId().equals(route.getEndLinkId())) {
 			// same as the router: staying on the link takes no time
 			route.setTravelTime(0);
@@ -102,34 +147,75 @@ public final class TeleportedNetworkModeTravelTimeUpdater extends AbstractModule
 		}
 
 		Vehicle vehicle = vehicles.getVehicles().get(VehicleUtils.getVehicleId(person, leg.getMode()));
+		double maxVelocity = vehicle == null ? Double.POSITIVE_INFINITY : vehicle.getType().getMaximumVelocity();
 
 		double departureTime = leg.getDepartureTime().seconds();
 		double time = departureTime;
+		double freespeedTime = 0;
 		for (Id<Link> linkId : route.getLinkIds()) {
-			time += travelTime.getLinkTravelTime(network.getLinks().get(linkId), time, person, vehicle);
+			Link link = network.getLinks().get(linkId);
+			time += travelTime.getLinkTravelTime(link, time, person, vehicle);
+			freespeedTime += link.getLength() / Math.min(maxVelocity, link.getFreespeed());
 		}
 		double pathTravelTime = time - departureTime;
 
 		Link toLink = network.getLinks().get(route.getEndLinkId());
-		double maxSpeedOnToLink = vehicle == null ? toLink.getFreespeed() : Math.min(vehicle.getType().getMaximumVelocity(), toLink.getFreespeed());
-		double travelTimeOnToLink = toLink.getLength() / maxSpeedOnToLink;
+		double travelTimeOnToLink = toLink.getLength() / Math.min(maxVelocity, toLink.getFreespeed());
+		freespeedTime += travelTimeOnToLink;
 
 		// casts as in NetworkRoutingInclAccessEgressModule
-		route.setTravelTime((int) (pathTravelTime + travelTimeOnToLink));
+		int newTravelTime = (int) (pathTravelTime + travelTimeOnToLink);
+
+		stats.legs.increment();
+		stats.newTime.add(newTravelTime);
+		stats.freespeedTime.add(freespeedTime);
+		if (route.getTravelTime().isDefined()) {
+			stats.oldTime.add(route.getTravelTime().seconds());
+			stats.newTimeWithOld.add(newTravelTime);
+		}
+
+		route.setTravelTime(newTravelTime);
 		leg.setTravelTime((int) pathTravelTime);
 	}
 
-	private static final class Listener implements BeforeMobsimListener {
+	/**
+	 * Records when the event handlers (and thereby the observed travel times) were last reset. The handled event type is
+	 * irrelevant; implementing a handler interface is only required so that the events manager calls {@link #reset(int)}.
+	 */
+	static final class ResetGuard implements PersonStuckEventHandler {
+
+		private volatile int lastResetIteration = -1;
+
+		@Override
+		public void handleEvent(PersonStuckEvent event) {
+			// nothing to do
+		}
+
+		@Override
+		public void reset(int iteration) {
+			this.lastResetIteration = iteration;
+		}
+
+		int getLastResetIteration() {
+			return lastResetIteration;
+		}
+	}
+
+	private static final class Listener implements IterationStartsListener {
 
 		private static final Logger log = LogManager.getLogger(TeleportedNetworkModeTravelTimeUpdater.class);
 
 		private final Scenario scenario;
-		private final Map<String, TravelTime> travelTimes;
+		private final Map<String, TravelTime> travelTimes = new TreeMap<>();
+		private final ResetGuard resetGuard;
+		private final OutputDirectoryHierarchy outputDirectory;
+		private boolean csvHeaderWritten = false;
 
 		@Inject
-		Listener(Scenario scenario, Map<String, TravelTime> allTravelTimes) {
+		Listener(Scenario scenario, Map<String, TravelTime> allTravelTimes, ResetGuard resetGuard, OutputDirectoryHierarchy outputDirectory) {
 			this.scenario = scenario;
-			this.travelTimes = new HashMap<>();
+			this.resetGuard = resetGuard;
+			this.outputDirectory = outputDirectory;
 
 			for (String mode : getTeleportedNetworkModes(scenario.getConfig())) {
 				TravelTime tt = allTravelTimes.get(mode);
@@ -138,28 +224,54 @@ public final class TeleportedNetworkModeTravelTimeUpdater extends AbstractModule
 				}
 				this.travelTimes.put(mode, tt);
 			}
-			log.info("Travel times of teleported network modes {} will be updated before each mobsim.", travelTimes.keySet());
+			log.info("Travel times of teleported network modes {} will be updated at the start of each iteration.", travelTimes.keySet());
 		}
 
 		@Override
-		public void notifyBeforeMobsim(BeforeMobsimEvent event) {
-			if (travelTimes.isEmpty()) {
+		public void notifyIterationStarts(IterationStartsEvent event) {
+			if (travelTimes.isEmpty() || event.getIteration() == scenario.getConfig().controller().getFirstIteration()) {
+				// first iteration: no travel times observed yet
 				return;
 			}
 
+			if (resetGuard.getLastResetIteration() >= event.getIteration()) {
+				throw new IllegalStateException("TravelTime data of iteration " + (event.getIteration() - 1) + " has already been reset" +
+					" (event handlers reset for iteration " + resetGuard.getLastResetIteration() + "). Updating teleported network mode" +
+					" travel times now would use free speed travel times only.");
+			}
+
+			Map<String, ModeStats> stats = new TreeMap<>();
+			travelTimes.keySet().forEach(mode -> stats.put(mode, new ModeStats()));
+
 			Network network = scenario.getNetwork();
 			Vehicles vehicles = scenario.getVehicles();
-			AtomicLong skipped = new AtomicLong();
-
 			ParallelPersonAlgorithmUtils.run(scenario.getPopulation(), scenario.getConfig().global().getNumberOfThreads(), person -> {
-				Plan plan = person.getSelectedPlan();
-				if (plan != null) {
-					skipped.addAndGet(updatePlan(plan, travelTimes, network, vehicles));
+				for (Plan plan : person.getPlans()) {
+					updatePlan(plan, travelTimes, network, vehicles, stats);
 				}
 			});
 
-			if (skipped.get() > 0) {
-				log.warn("Skipped {} legs of modes {} without departure time.", skipped.get(), travelTimes.keySet());
+			report(event.getIteration(), stats);
+		}
+
+		private void report(int iteration, Map<String, ModeStats> stats) {
+			String file = outputDirectory.getOutputFilename(CSV_FILE);
+			try (BufferedWriter writer = csvHeaderWritten ? IOUtils.getAppendingBufferedWriter(file) : IOUtils.getBufferedWriter(file)) {
+				if (!csvHeaderWritten) {
+					writer.write("iteration;mode;legs;skipped;ratio_new_old;ratio_new_freespeed");
+					writer.newLine();
+					csvHeaderWritten = true;
+				}
+				for (Map.Entry<String, ModeStats> e : stats.entrySet()) {
+					ModeStats s = e.getValue();
+					log.info("Updated travel times of {} {} legs in all plans ({} skipped without departure time): new/old={}, new/freespeed={}",
+						s.legs.sum(), e.getKey(), s.skipped.sum(), s.ratioNewToOld(), s.ratioNewToFreespeed());
+					writer.write(iteration + ";" + e.getKey() + ";" + s.legs.sum() + ";" + s.skipped.sum() + ";"
+						+ s.ratioNewToOld() + ";" + s.ratioNewToFreespeed());
+					writer.newLine();
+				}
+			} catch (IOException ex) {
+				throw new UncheckedIOException(ex);
 			}
 		}
 	}
