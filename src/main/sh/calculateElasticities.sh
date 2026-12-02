@@ -9,13 +9,17 @@
 #SBATCH --mem=48G
 #SBATCH --output=elasticities-%A_%a.log
 
+# Submit once with sbatch: array tasks simulate the base/experiments, then a dependent job builds the dashboard.
 set -euo pipefail
+# All relative paths below refer to the directory where sbatch was called, even from Slurm's spool copy.
 cd -- "${SLURM_SUBMIT_DIR:?Submit this script with sbatch}"
 
 # Set these to the freshly built shaded JAR and your scenario config on the cluster.
+# ${VARIABLE:-default} lets an environment variable override the value without editing this script.
 jar="${RUN_JAR:-matsim-berlin.jar}"
 config="${RUN_CONFIG:-input/v7.2-pre-1/berlin-v7.2-pre-1-1pct.config.xml}"
 output="${RUN_DIR:-output/elasticities}"
+# 0.9 means 10% cheaper; 1.1 means 10% more expensive. Each factor is tested separately for car and PT.
 factors=(0.9 1.1)
 # true: scale car distance AND daily costs by each factor; false: distance costs only.
 car_daily_costs="${CAR_DAILY_COSTS:-false}"
@@ -38,8 +42,9 @@ if [[ ! "$java_major" =~ ^[0-9]+$ ]] || (( java_major < 25 )); then
 fi
 echo "Using Java $java_version: $java_bin"
 
+# Report-only mode reads completed outputs; it does not need the original scenario config or rerun simulations.
 if [[ "${1:-}" == --report ]]; then
-    exec srun "$java_bin" -Xmx2G -Dmatsim.preferLocalDtds=true -cp "$jar" org.matsim.analysis.PriceElasticitiesAnalysis \
+    exec srun "$java_bin" -Xmx2G -Dmatsim.preferLocalDtds=true -cp "$jar" org.matsim.analysis.ElasticitiesAnalysis \
         --output "$output"
 fi
 
@@ -54,6 +59,7 @@ if (( task < 0 || task > 2 * ${#factors[@]} )); then
     exit 2
 fi
 
+# Task 0 is the continued base: retain the config's input plans and iteration range, with all cost factors at 1.
 car_factor=1.0
 car_daily_factor=1.0
 pt_factor=1.0
@@ -61,6 +67,7 @@ case "$car_daily_costs" in
     true|false) ;;
     *) echo "CAR_DAILY_COSTS must be true or false." >&2; exit 2;;
 esac
+# Defaults: 1=car x0.9, 2=PT x0.9, 3=car x1.1, 4=PT x1.1. Only one mode's costs change per task.
 if (( task > 0 )); then
     factor="${factors[$(( (task - 1) / 2 ))]}"
     if (( task % 2 == 1 )); then car_factor="$factor"; else pt_factor="$factor"; fi
@@ -79,6 +86,7 @@ if any(not math.isfinite(f) or f < 0 for f in (distance, daily, pt)):
 scoring = ET.parse(sys.argv[1]).findall("./module[@name='scoring']/parameterset[@type='scoringParameters']")
 if not scoring:
     raise SystemExit("Config needs scoring/scoringParameters.")
+# Scale the original values in each scoring group, preserving differences between groups.
 for group in scoring:
     subpop = group.find("./param[@name='subpopulation']")
     subpop = subpop.get("value") if subpop is not None else "null"
@@ -88,15 +96,18 @@ for group in scoring:
                  "pt": (("dailyMonetaryConstant", pt),)}.get(name, ())
         for parameter, factor in costs:
             value = mode.find("./param[@name='%s']" % parameter)
+            # Unchanged parameters need no override; the base therefore produces no overrides at all.
             if factor == 1 or value is None:
                 continue
             value = float(value.get("value")) * factor
             if not math.isfinite(value):
                 raise SystemExit("Non-finite monetary parameter: " + parameter)
+            # One option/value per line is read into a Bash array below, without evaluating shell code.
             print("--config:scoring.scoringParameters[subpopulation=%s].modeParams[mode=%s].%s" % (subpop, name, parameter))
             print(format(value, ".17g"))
 PY
 )"
+# Each task gets a separate output directory and a run ID containing no decimal points.
 name=base
 if (( task > 0 )); then
     name="car-${car_factor}"
@@ -109,14 +120,16 @@ if [[ -n "$overrides" ]]; then
 fi
 
 # Submit the report directly: Slurm's spool copy is not a shared script path.
+# Only task 0 submits it. afterok waits for the entire array to succeed; a failed simulation cancels the report.
 if (( task == 0 )); then
     report_args=(--export=ALL --array=0 --dependency="afterok:${SLURM_ARRAY_JOB_ID:?Missing array job ID}"
-        --kill-on-invalid-dep=yes --job-name=berlin-price-elasticities
+        --kill-on-invalid-dep=yes --job-name=berlin-elasticities
         --partition="${SLURM_JOB_PARTITION:-smp}" --nodes=1 --ntasks=1
         --cpus-per-task=1 --mem=4G --time=01:00:00 --output=elasticities-%A_%a.log)
     if [[ -n "${SLURM_JOB_ACCOUNT:-}" ]]; then report_args+=(--account="$SLURM_JOB_ACCOUNT"); fi
+    # Quote each argument for the submitted script, including paths containing spaces or apostrophes.
     printf -v report_command '%q ' srun "$java_bin" -Xmx2G -Dmatsim.preferLocalDtds=true \
-        -cp "$jar" org.matsim.analysis.PriceElasticitiesAnalysis --output "$output"
+        -cp "$jar" org.matsim.analysis.ElasticitiesAnalysis --output "$output"
     if ! sbatch "${report_args[@]}" <<EOF
 #!/bin/bash --login
 set -euo pipefail
@@ -129,5 +142,6 @@ EOF
 fi
 
 echo "Starting array task $task: car distance=$car_factor, car daily=$car_daily_factor, PT daily=$pt_factor"
+# Keep the normal Berlin runner and its dashboards; only the selected monetary parameters are overridden.
 exec srun "$java_bin" "-Xmx${RUN_MEMORY:-46G}" -Dmatsim.preferLocalDtds=true \
     -cp "$jar" org.matsim.run.OpenBerlinScenarioWrapper "${args[@]}"

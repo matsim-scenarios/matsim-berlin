@@ -17,7 +17,7 @@ import java.net.PasswordAuthentication;
  * Without those the scenario behaves exactly as before: nothing is installed, and public URLs keep working.
  * Encrypted files are a different mechanism - those are public and decrypted with MATSIM_DECRYPTION_PASSWORD.
  */
-final class HttpAuthentication {
+public final class HttpAuthentication {
 
 	static final String USER = "MATSIM_HTTP_USER";
 	static final String PASSWORD = "MATSIM_HTTP_PASSWORD";
@@ -31,7 +31,7 @@ final class HttpAuthentication {
 	/**
 	 * Install the credentials as the JVM's default authenticator, if they are set. Does nothing on the second call.
 	 */
-	static synchronized void installFromEnvironment() {
+	public static synchronized void installFromEnvironment() {
 		if (installed)
 			return;
 
