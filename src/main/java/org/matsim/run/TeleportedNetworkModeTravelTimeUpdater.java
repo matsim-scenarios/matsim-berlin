@@ -1,6 +1,7 @@
 package org.matsim.run;
 
 import com.google.inject.Inject;
+import com.google.inject.Provider;
 import com.google.inject.Singleton;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -19,8 +20,8 @@ import org.matsim.core.config.ConfigUtils;
 import org.matsim.core.config.groups.ControllerConfigGroup;
 import org.matsim.core.controler.AbstractModule;
 import org.matsim.core.controler.OutputDirectoryHierarchy;
-import org.matsim.core.controler.events.IterationStartsEvent;
-import org.matsim.core.controler.listener.IterationStartsListener;
+import org.matsim.core.controler.events.ReplanningEvent;
+import org.matsim.core.controler.listener.ReplanningListener;
 import org.matsim.core.population.algorithms.ParallelPersonAlgorithmUtils;
 import org.matsim.core.population.routes.NetworkRoute;
 import org.matsim.core.router.util.TravelTime;
@@ -37,6 +38,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.atomic.DoubleAdder;
 import java.util.concurrent.atomic.LongAdder;
 
@@ -44,17 +46,19 @@ import java.util.concurrent.atomic.LongAdder;
  * Network modes that are not simulated on the network by the mobsim (e.g. ride, bike) are teleported with the travel
  * time stored in their route. That travel time is only computed when the leg is routed and becomes outdated afterwards.
  * <p>
- * At the start of each iteration (except the first), this module recomputes the travel time of such legs in <b>all</b>
- * plans of every person along their existing route, using the currently bound {@link TravelTime} of the mode, i.e. the
- * travel times observed in the previous iteration. The link sequence is not changed, i.e. this is no re-route.
+ * After replanning, this module recomputes the travel time of such legs in the <b>selected</b> plan of every person along
+ * its existing route, using the currently bound {@link TravelTime} of the mode, i.e. the travel times observed in the
+ * previous iteration. The link sequence is not changed, i.e. this is no re-route.
  * <ul>
- *     <li>All plans are updated because plan selection happens afterwards during replanning; whichever plan gets
- *     selected, it carries up-to-date travel times.</li>
- *     <li>This must run before {@code EventsHandlingImpl} resets all event handlers in the before-mobsim step, since
- *     that also clears the observed travel times. A {@link ResetGuard} fails fast if this is violated.</li>
- *     <li>The first iteration is skipped because no travel times have been observed yet.</li>
- *     <li>With the plain {@code TimeAllocationMutator} (without re-route), departure times may change after the update.
- *     With {@code TimeAllocationMutator_ReRoute} the mutated legs are routed again anyway.</li>
+ *     <li>It runs as a {@link ReplanningListener}. {@code ControllerListenerManagerImpl} notifies all core listeners
+ *     before all other listeners, priorities only order within each group. {@code PlansReplanningImpl} (strategies and
+ *     plan selection) is a core listener (registered in {@code NewControler}), hence this listener always runs after the
+ *     actual replanning, i.e. after plan selection and after time mutation. The low priority additionally places it
+ *     after other non-core replanning listeners.</li>
+ *     <li>It must run before {@code EventsHandlingImpl} resets all event handlers in the before-mobsim step, since that
+ *     also clears the observed travel times. Replanning precedes before-mobsim; a {@link ResetGuard} fails fast if the
+ *     travel time data has been reset anyway.</li>
+ *     <li>No update happens in the first iteration since there is no replanning (and no observed travel times).</li>
  * </ul>
  * The computation mirrors {@code NetworkRoutingInclAccessEgressModule}: the departure link is not counted, all route links
  * are evaluated time-dependently, the arrival link is added with its free speed travel time (capped by the vehicle's maximum
@@ -71,6 +75,8 @@ public final class TeleportedNetworkModeTravelTimeUpdater extends AbstractModule
 	public void install() {
 		bind(ResetGuard.class).in(Singleton.class);
 		addEventHandlerBinding().to(ResetGuard.class);
+		// singleton: the listener keeps state across iterations (csv header)
+		bind(Listener.class).in(Singleton.class);
 		addControllerListenerBinding().to(Listener.class);
 	}
 
@@ -201,36 +207,61 @@ public final class TeleportedNetworkModeTravelTimeUpdater extends AbstractModule
 		}
 	}
 
-	private static final class Listener implements IterationStartsListener {
+	private static final class Listener implements ReplanningListener {
 
 		private static final Logger log = LogManager.getLogger(TeleportedNetworkModeTravelTimeUpdater.class);
 
 		private final Scenario scenario;
-		private final Map<String, TravelTime> travelTimes = new TreeMap<>();
+		private final Set<String> modes;
+		/**
+		 * Resolved anew in every iteration. The default bindings (TravelTimeCalculator) are singletons providing a live view,
+		 * but other bindings might provide a new (snapshot) instance per lookup.
+		 */
+		private final Provider<Map<String, TravelTime>> travelTimesProvider;
 		private final ResetGuard resetGuard;
 		private final OutputDirectoryHierarchy outputDirectory;
 		private boolean csvHeaderWritten = false;
 
 		@Inject
-		Listener(Scenario scenario, Map<String, TravelTime> allTravelTimes, ResetGuard resetGuard, OutputDirectoryHierarchy outputDirectory) {
+		Listener(Scenario scenario, Provider<Map<String, TravelTime>> travelTimesProvider, ResetGuard resetGuard, OutputDirectoryHierarchy outputDirectory) {
 			this.scenario = scenario;
+			this.travelTimesProvider = travelTimesProvider;
 			this.resetGuard = resetGuard;
 			this.outputDirectory = outputDirectory;
+			this.modes = getTeleportedNetworkModes(scenario.getConfig());
 
-			for (String mode : getTeleportedNetworkModes(scenario.getConfig())) {
+			// fail early at startup if a binding is missing
+			resolveTravelTimes();
+			log.info("Travel times of teleported network modes {} will be updated after each replanning.", new TreeSet<>(modes));
+		}
+
+		/**
+		 * Returns the currently bound travel times of all teleported network modes.
+		 */
+		private Map<String, TravelTime> resolveTravelTimes() {
+			Map<String, TravelTime> allTravelTimes = travelTimesProvider.get();
+			Map<String, TravelTime> result = new TreeMap<>();
+			for (String mode : modes) {
 				TravelTime tt = allTravelTimes.get(mode);
 				if (tt == null) {
 					throw new IllegalStateException("No TravelTime bound for teleported network mode '" + mode + "'.");
 				}
-				this.travelTimes.put(mode, tt);
+				result.put(mode, tt);
 			}
-			log.info("Travel times of teleported network modes {} will be updated at the start of each iteration.", travelTimes.keySet());
+			return result;
+		}
+
+		/**
+		 * Low priority: run after all other (non-core) replanning listeners. The core replanning runs before anyway.
+		 */
+		@Override
+		public double priority() {
+			return -100;
 		}
 
 		@Override
-		public void notifyIterationStarts(IterationStartsEvent event) {
-			if (travelTimes.isEmpty() || event.getIteration() == scenario.getConfig().controller().getFirstIteration()) {
-				// first iteration: no travel times observed yet
+		public void notifyReplanning(ReplanningEvent event) {
+			if (modes.isEmpty()) {
 				return;
 			}
 
@@ -240,13 +271,16 @@ public final class TeleportedNetworkModeTravelTimeUpdater extends AbstractModule
 					" travel times now would use free speed travel times only.");
 			}
 
+			Map<String, TravelTime> travelTimes = resolveTravelTimes();
 			Map<String, ModeStats> stats = new TreeMap<>();
 			travelTimes.keySet().forEach(mode -> stats.put(mode, new ModeStats()));
 
 			Network network = scenario.getNetwork();
 			Vehicles vehicles = scenario.getVehicles();
+			// plan selection has already happened: only the selected plan is executed
 			ParallelPersonAlgorithmUtils.run(scenario.getPopulation(), scenario.getConfig().global().getNumberOfThreads(), person -> {
-				for (Plan plan : person.getPlans()) {
+				Plan plan = person.getSelectedPlan();
+				if (plan != null) {
 					updatePlan(plan, travelTimes, network, vehicles, stats);
 				}
 			});
@@ -264,7 +298,7 @@ public final class TeleportedNetworkModeTravelTimeUpdater extends AbstractModule
 				}
 				for (Map.Entry<String, ModeStats> e : stats.entrySet()) {
 					ModeStats s = e.getValue();
-					log.info("Updated travel times of {} {} legs in all plans ({} skipped without departure time): new/old={}, new/freespeed={}",
+					log.info("Updated travel times of {} {} legs in selected plans ({} skipped without departure time): new/old={}, new/freespeed={}",
 						s.legs.sum(), e.getKey(), s.skipped.sum(), s.ratioNewToOld(), s.ratioNewToFreespeed());
 					writer.write(iteration + ";" + e.getKey() + ";" + s.legs.sum() + ";" + s.skipped.sum() + ";"
 						+ s.ratioNewToOld() + ";" + s.ratioNewToFreespeed());

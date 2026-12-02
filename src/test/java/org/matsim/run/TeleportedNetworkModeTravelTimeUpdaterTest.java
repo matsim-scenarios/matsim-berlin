@@ -21,12 +21,13 @@ import org.matsim.core.config.Config;
 import org.matsim.core.config.ConfigUtils;
 import org.matsim.core.config.groups.ControllerConfigGroup;
 import org.matsim.core.config.groups.ReplanningConfigGroup;
+import org.matsim.core.config.groups.RoutingConfigGroup;
 import org.matsim.core.config.groups.ScoringConfigGroup;
 import org.matsim.core.controler.AbstractModule;
 import org.matsim.core.controler.Controler;
 import org.matsim.core.controler.OutputDirectoryHierarchy;
-import org.matsim.core.controler.events.IterationStartsEvent;
-import org.matsim.core.controler.listener.IterationStartsListener;
+import org.matsim.core.controler.events.ReplanningEvent;
+import org.matsim.core.controler.listener.ReplanningListener;
 import org.matsim.core.network.NetworkUtils;
 import org.matsim.core.population.PopulationUtils;
 import org.matsim.core.population.routes.NetworkRoute;
@@ -96,8 +97,16 @@ class TeleportedNetworkModeTravelTimeUpdaterTest {
 		VehicleUtils.insertVehicleIdsIntoAttributes(person, Map.of(TransportMode.ride, rideVehicle));
 	}
 
+	/**
+	 * Adds an activity on the start link (a plan must start with an activity and alternate), the leg and an activity on
+	 * the end link.
+	 */
 	private Leg createLeg(Plan plan, String mode, double departureTime, String startLink, String endLink) {
+		if (plan.getPlanElements().isEmpty()) {
+			PopulationUtils.createAndAddActivityFromLinkId(plan, "h", Id.createLinkId(startLink));
+		}
 		Leg leg = PopulationUtils.createAndAddLeg(plan, mode);
+		PopulationUtils.createAndAddActivityFromLinkId(plan, "w", Id.createLinkId(endLink));
 		NetworkRoute route = RouteUtils.createLinkNetworkRouteImpl(Id.createLinkId(startLink),
 			startLink.equals(endLink) ? List.of() : List.of(Id.createLinkId("12")), Id.createLinkId(endLink));
 		route.setTravelTime(999);
@@ -204,7 +213,8 @@ class TeleportedNetworkModeTravelTimeUpdaterTest {
 	// integration tests with a full (qsim) controler run
 	// ---------------------------------------------------------------------------------------------------------------
 
-	private static final Id<Person> RIDE_PERSON = Id.createPersonId("rider");
+	/** String, not Id: the Id caches are reset between tests (AutoResetIdCaches from the matsim test-jar). */
+	private static final String RIDE_PERSON = "rider";
 	private static final double MARKER_SELECTED = 1;
 	private static final double MARKER_UNSELECTED = 2;
 	/** free speed travel time of the ride route: bottleneck 1000 m / 10 m/s + arrival link 100 m / 10 m/s */
@@ -226,6 +236,9 @@ class TeleportedNetworkModeTravelTimeUpdaterTest {
 
 		config.routing().setNetworkModes(Set.of(TransportMode.car, TransportMode.ride));
 		config.routing().removeTeleportedModeParams(TransportMode.ride);
+		// the ride test plans have no access/egress legs; otherwise PersonPrepareForSim would re-route them in every
+		// prepareForMobsim (after the handler reset, i.e. with free speed) and overwrite the travel times under test
+		config.routing().setAccessEgressConsistencyCheck(RoutingConfigGroup.AccessEgressConsistencyCheck.disable);
 		config.qsim().setMainModes(Set.of(TransportMode.car));
 		config.qsim().setEndTime(24 * 3600);
 
@@ -246,6 +259,8 @@ class TeleportedNetworkModeTravelTimeUpdaterTest {
 		NetworkUtils.createAndAddLink(network, Id.createLinkId("start"), n0, n1, 100, 10, 10000, 1).setAllowedModes(modes);
 		NetworkUtils.createAndAddLink(network, Id.createLinkId("bottleneck"), n1, n2, 1000, 10, 300, 1).setAllowedModes(modes);
 		NetworkUtils.createAndAddLink(network, Id.createLinkId("end"), n2, n3, 100, 10, 10000, 1).setAllowedModes(modes);
+		// return link: the router requires a strongly connected network; not used by the agents
+		NetworkUtils.createAndAddLink(network, Id.createLinkId("back"), n3, n0, 1200, 10, 10000, 1).setAllowedModes(modes);
 
 		Population population = sc.getPopulation();
 		for (int i = 0; i < 50; i++) {
@@ -260,7 +275,7 @@ class TeleportedNetworkModeTravelTimeUpdaterTest {
 			population.addPerson(car);
 		}
 
-		Person rider = population.getFactory().createPerson(RIDE_PERSON);
+		Person rider = population.getFactory().createPerson(Id.createPersonId(RIDE_PERSON));
 		Plan planA = createRidePlan(sc, MARKER_SELECTED);
 		planA.setScore(0.0);
 		Plan planB = createRidePlan(sc, MARKER_UNSELECTED);
@@ -308,25 +323,23 @@ class TeleportedNetworkModeTravelTimeUpdaterTest {
 	}
 
 	@Test
-	void updatesAllPlansWithCongestedTimes() {
+	void updatesSelectedPlanAfterReplanning() {
 		Controler controler = createControler(1, utils.getOutputDirectory());
 		controler.run();
 
-		Person rider = controler.getScenario().getPopulation().getPersons().get(RIDE_PERSON);
+		Person rider = controler.getScenario().getPopulation().getPersons().get(Id.createPersonId(RIDE_PERSON));
 		Plan selected = rider.getSelectedPlan();
+		Plan other = rider.getPlans().stream().filter(p -> p != selected).findFirst().orElseThrow();
 
-		// plan B (high score) is selected in the replanning of iteration 1, i.e. after the update at iteration start.
-		// Its travel time must have been updated although it was not selected at that time.
+		// plan B (high score) is selected by the (core) replanning of iteration 1. The updater must run after that,
+		// otherwise plan B would still carry its marker.
 		assertThat(rideRouteTravelTime(selected)).isNotEqualTo(MARKER_UNSELECTED);
-		assertThat(rideRouteTravelTime(selected)).isNotEqualTo(MARKER_SELECTED);
 
 		// congested times of iteration 0 must be used, not free speed times of already reset travel time data
 		assertThat(rideRouteTravelTime(selected)).isGreaterThan(1.5 * RIDE_FREESPEED_TIME);
 
-		// all plans are updated
-		for (Plan plan : rider.getPlans()) {
-			assertThat(rideRouteTravelTime(plan)).isEqualTo(rideRouteTravelTime(selected));
-		}
+		// only the selected plan is updated: plan A, selected before the replanning, keeps its marker
+		assertThat(rideRouteTravelTime(other)).isEqualTo(MARKER_SELECTED);
 	}
 
 	@Test
@@ -334,7 +347,7 @@ class TeleportedNetworkModeTravelTimeUpdaterTest {
 		Controler controler = createControler(0, utils.getOutputDirectory());
 		controler.run();
 
-		Person rider = controler.getScenario().getPopulation().getPersons().get(RIDE_PERSON);
+		Person rider = controler.getScenario().getPopulation().getPersons().get(Id.createPersonId(RIDE_PERSON));
 		assertThat(rideRouteTravelTime(rider.getSelectedPlan())).isEqualTo(MARKER_SELECTED);
 	}
 
@@ -352,10 +365,10 @@ class TeleportedNetworkModeTravelTimeUpdaterTest {
 	}
 
 	/**
-	 * Resets all event handlers before the updater runs, as a misplaced reset would.
-	 * Not private: Guice needs a non-private no-arg constructor.
+	 * Resets all event handlers before the updater runs (higher priority within the non-core replanning listeners), as a
+	 * misplaced reset would. Not private: Guice needs a non-private no-arg constructor.
 	 */
-	static final class EarlyReset implements IterationStartsListener {
+	static final class EarlyReset implements ReplanningListener {
 
 		@Inject
 		private EventsManager eventsManager;
@@ -366,7 +379,7 @@ class TeleportedNetworkModeTravelTimeUpdaterTest {
 		}
 
 		@Override
-		public void notifyIterationStarts(IterationStartsEvent event) {
+		public void notifyReplanning(ReplanningEvent event) {
 			eventsManager.resetHandlers(event.getIteration());
 		}
 	}
