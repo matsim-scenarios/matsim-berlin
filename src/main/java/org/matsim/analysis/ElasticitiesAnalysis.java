@@ -3,6 +3,8 @@ package org.matsim.analysis;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVPrinter;
+import org.matsim.api.core.v01.Id;
+import org.matsim.api.core.v01.network.Link;
 import org.matsim.application.ApplicationUtils;
 import org.matsim.application.MATSimAppCommand;
 import org.matsim.application.analysis.population.Category;
@@ -26,7 +28,7 @@ import java.util.*;
 
 /**
  * Compare completed experiment runs with one continued base run; no simulation is started here.
- * Saved configs supply the price changes, or saved configs and vehicles supply speed changes with --speed.
+ * Saved configs supply price changes; saved configs, vehicles and networks supply speed changes with --speed.
  * Person trips are counted using the same demographic categories as Berlin's Trips dashboard.
  * The comparison CSVs and one dashboard are written to the shared report directory.
  */
@@ -46,7 +48,7 @@ public final class ElasticitiesAnalysis implements MATSimAppCommand {
 		description = "Dashboard directory (default: output/elasticities, or output/speed-elasticities with --speed). Scans run subdirectories when experiments are omitted.")
 	private Path output;
 
-	@CommandLine.Option(names = "--speed", description = "Compare bike/car vehicle maximum speeds and walk routing speed instead of prices.")
+	@CommandLine.Option(names = "--speed", description = "Compare bike vehicle speed, car-link free-flow speed and walk routing speed instead of prices.")
 	private boolean speed;
 
 	@CommandLine.Option(names = "--base", description = "Base run output directory. Default: <output>/base.")
@@ -124,7 +126,8 @@ public final class ElasticitiesAnalysis implements MATSimAppCommand {
 		Map<String, Set<String>> labels = categoryLabels();
 		Map<String, Category> categories = new LinkedHashMap<>();
 		labels.forEach((name, values) -> categories.put(name, new Category(values)));
-		Run base = read(baseDirectory, categories, speed);
+		Map<Id<Link>, SpeedElasticitiesAnalysis.LinkSpeed> baselineLinks = speed ? SpeedElasticitiesAnalysis.readLinks(baseDirectory) : Map.of();
+		Run base = read(baseDirectory, categories, speed, baselineLinks);
 		List<Run> runs = new ArrayList<>(List.of(base));
 		Set<Path> paths = new HashSet<>(List.of(baseDirectory.toAbsolutePath().normalize()));
 		Set<String> names = new HashSet<>(List.of(base.name));
@@ -132,7 +135,7 @@ public final class ElasticitiesAnalysis implements MATSimAppCommand {
 		for (Path input : experimentDirectories) {
 			if (!paths.add(input.toAbsolutePath().normalize()))
 				throw new IllegalArgumentException("Duplicate run directory: " + input);
-			Run run = read(input, categories, speed);
+			Run run = read(input, categories, speed, baselineLinks);
 			if (!names.add(run.name)) {
 				run = new Run(input.toAbsolutePath().normalize().toString(), run.config, run.counts, run.costs, run.speeds, run.tripSpeeds);
 				names.add(run.name);
@@ -230,7 +233,8 @@ public final class ElasticitiesAnalysis implements MATSimAppCommand {
 		return labels;
 	}
 
-	private static Run read(Path directory, Map<String, Category> categories, boolean speed) throws IOException {
+	private static Run read(Path directory, Map<String, Category> categories, boolean speed,
+							Map<Id<Link>, SpeedElasticitiesAnalysis.LinkSpeed> baselineLinks) throws IOException {
 		if (!Files.isDirectory(directory))
 			throw new IllegalArgumentException("Missing run directory: " + directory);
 		Config config = ConfigUtils.loadConfig(ApplicationUtils.matchInput("config.xml", directory).toString());
@@ -286,7 +290,7 @@ public final class ElasticitiesAnalysis implements MATSimAppCommand {
 				costs.put(new Cost(group, mode, "dailyMonetaryConstant"), params.getDailyMonetaryConstant());
 			}));
 		return new Run(directory.getFileName().toString(), config, counts, costs,
-			speed ? SpeedElasticitiesAnalysis.readSpeeds(directory, config) : Map.of(), tripSpeeds);
+			speed ? SpeedElasticitiesAnalysis.readSpeeds(directory, config, baselineLinks) : Map.of(), tripSpeeds);
 	}
 
 	private static CSVParser csv(Path file) throws IOException {
@@ -310,9 +314,8 @@ public final class ElasticitiesAnalysis implements MATSimAppCommand {
 			|| base.config.controller().getLastIteration() != run.config.controller().getLastIteration())
 			throw new IllegalArgumentException("Different starting plans, seed or iteration range in " + run.name);
 		if (speed && (!Objects.equals(base.config.controller().getMobsim(), run.config.controller().getMobsim())
-			|| !Objects.equals(base.config.network().getInputFile(), run.config.network().getInputFile())
 			|| !base.config.routing().getNetworkModes().equals(run.config.routing().getNetworkModes())))
-			throw new IllegalArgumentException("Different mobsim, network input or routing modes in " + run.name);
+			throw new IllegalArgumentException("Different mobsim or routing modes in " + run.name);
 		if (!base.costs.keySet().equals(run.costs.keySet()))
 			throw new IllegalArgumentException("Different scoring modes/subpopulations in " + run.name);
 		// Price reports allow the selected car/PT costs to vary; speed reports require all costs to match.
@@ -333,7 +336,7 @@ public final class ElasticitiesAnalysis implements MATSimAppCommand {
 			.filter(mode -> !equal(base.speeds.get(mode), run.speeds.get(mode))).toList();
 		// A single changed speed gives a denominator; simultaneous mode changes cannot be attributed separately.
 		Double delta = modes.size() > 1 ? null : modes.isEmpty() ? 0 : run.speeds.get(modes.getFirst()) / base.speeds.get(modes.getFirst()) - 1;
-		String label = modes.stream().map(mode -> (mode.equals("car") ? "Car max speed" : mode.equals("bike") ? "Bike" : "Walk")
+		String label = modes.stream().map(mode -> (mode.equals("car") ? "Car free-flow" : mode.equals("bike") ? "Bike" : "Walk")
 			+ " " + percent(run.speeds.get(mode) / base.speeds.get(mode))).collect(java.util.stream.Collectors.joining(" / "));
 		return new Change(modes.isEmpty() ? "Unchanged" : String.join(" / ", modes), delta,
 			run == base ? "Base (continued)" : label.isEmpty() ? run.name : label);
@@ -411,7 +414,8 @@ public final class ElasticitiesAnalysis implements MATSimAppCommand {
 				double before = base.speeds.get(mode), after = run.speeds.get(mode);
 				boolean teleported = mode.equals("walk") || !run.config.routing().getNetworkModes().contains(mode);
 				csv.printRecord(change(base, run, true).label, run.name, mode,
-					teleported ? "Teleportation speed" : "Vehicle maximum speed", decimal(before * 3.6, 4), decimal(after * 3.6, 4),
+					mode.equals("car") ? "Length-weighted car-link free-flow speed" : teleported ? "Teleportation speed" : "Vehicle maximum speed",
+					decimal(before * 3.6, 4), decimal(after * 3.6, 4),
 					decimal(after / before, 8), decimal((after / before - 1) * 100, 2), observedSpeed(base, mode), observedSpeed(run, mode));
 			}
 		}

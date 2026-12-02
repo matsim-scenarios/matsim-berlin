@@ -35,7 +35,8 @@ public final class ElasticitiesDashboard implements Dashboard {
 		header.title = "Elasticities";
 		header.description = "Trips of the person subpopulation, excluding trucks. Demographic bins match the Berlin Trips dashboard. " +
 			(speed ? "Elasticity = relative change in trips / relative change in the speed parameter, including cross-mode responses. " +
-				"Car and network-routed bike use vehicle maximum speeds; road limits and congestion can still constrain actual speeds. " +
+				"Car experiments scale free-flow speed on links allowing car, affecting other modes sharing those links too. " +
+				"Bike uses its vehicle maximum speed; link speeds and congestion can still constrain actual speeds. " +
 				"Walking uses routing speed, which can also affect PT access and transfers. "
 				: "Elasticity = relative change in trips / relative change in cost, including cross-price effects. " +
 				"Car distance and daily costs scaled together use their common percentage change. ") +
@@ -110,7 +111,7 @@ public final class ElasticitiesDashboard implements Dashboard {
 				// Show the saved parameter values alongside the results so the applied intervention can be checked.
 				layout.row("parameters", tab).el(Table.class, (viz, data) -> {
 					viz.title = speed ? "Applied speed parameters" : "Applied monetary parameters";
-					viz.description = speed ? "Saved speed parameters in km/h. Observed trip speed is total distance / total travel time, including access and waiting; it is a diagnostic, not the elasticity denominator."
+					viz.description = speed ? "Saved speed parameters in km/h. Car values are length-weighted means across links allowing car; their common scaling factor defines the intervention. Observed trip speed is total distance / total travel time, including access and waiting; it is a diagnostic, not the elasticity denominator."
 						: "Saved scoring parameters for person agents. Negative values represent costs; car distance rates are converted from EUR/m to EUR/km.";
 					viz.dataset = data.output(directory + (speed ? "/speeds.csv" : "/prices.csv"));
 					viz.hide = List.of("Experiment");

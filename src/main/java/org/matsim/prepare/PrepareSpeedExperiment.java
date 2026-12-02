@@ -4,6 +4,7 @@ import org.matsim.api.core.v01.Id;
 import org.matsim.application.MATSimAppCommand;
 import org.matsim.core.config.ConfigGroup;
 import org.matsim.core.config.ConfigUtils;
+import org.matsim.core.network.NetworkUtils;
 import org.matsim.run.HttpAuthentication;
 import org.matsim.vehicles.MatsimVehicleReader;
 import org.matsim.vehicles.MatsimVehicleWriter;
@@ -18,7 +19,7 @@ import java.util.List;
 
 /**
  * Prepare one speed experiment for the normal Berlin runner, without loading or changing plans.
- * Walking produces a routing-speed override; network modes produce a copy of the vehicle file.
+ * Car scales free-flow speeds on links allowing car; bike changes its vehicle cap, and walk its routing speed.
  * run.args contains the options the jobscript appends when starting the simulation.
  */
 @CommandLine.Command(name = "prepare-speed-experiment", mixinStandardHelpOptions = true)
@@ -53,7 +54,26 @@ public final class PrepareSpeedExperiment implements MATSimAppCommand {
 		Files.createDirectories(output);
 		List<String> args = new ArrayList<>();
 		// The continued base produces an empty argument file and keeps the original scenario settings.
-		if (!mode.equals("base") && factor != 1) {
+		if (mode.equals("car") && factor != 1) {
+			if (config.network().isTimeVariantNetwork())
+				throw new IllegalArgumentException("Car speed experiments require a static network.");
+			var network = NetworkUtils.readNetwork(config.network().getInputFileURL(config.getContext()).toString());
+			int changed = 0;
+			for (var link : network.getLinks().values()) {
+				if (!link.getAllowedModes().contains("car")) continue;
+				// The speed belongs to the link: other modes using this same link may also be affected.
+				double speed = link.getFreespeed() * factor;
+				if (!Double.isFinite(speed) || speed < 0)
+					throw new IllegalArgumentException("Invalid free-flow speed on car link " + link.getId());
+				link.setFreespeed(speed);
+				changed++;
+			}
+			if (changed == 0) throw new IllegalArgumentException("No links allow car in the input network.");
+			Path prepared = output.resolve("network.xml.gz").toAbsolutePath();
+			NetworkUtils.writeNetwork(network, prepared.toString());
+			args.add("--config:network.inputNetworkFile");
+			args.add(prepared.toString());
+		} else if (!mode.equals("base") && factor != 1) {
 			var routing = config.routing().getModeRoutingParams().get(mode);
 			boolean teleported = mode.equals("walk") || !config.routing().getNetworkModes().contains(mode);
 			if (teleported && routing != null && routing.getTeleportedModeSpeed() != null) {

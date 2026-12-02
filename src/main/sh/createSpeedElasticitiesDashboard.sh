@@ -8,7 +8,7 @@
 #SBATCH --mem=4G
 #SBATCH --output=speed-dashboard-%j.log
 
-# Report-only job: use saved configs, persons, trips and vehicles; no preparation or simulation is started.
+# Report-only job: use saved configs, persons, trips, vehicles and networks; no simulation is started.
 set -euo pipefail
 cd -- "${SLURM_SUBMIT_DIR:?Submit this script with sbatch}"
 # RUN_DIR is the parent/report directory; BASE_RUN can select a baseline stored elsewhere.

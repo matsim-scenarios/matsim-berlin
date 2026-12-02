@@ -15,10 +15,11 @@ set -euo pipefail
 cd -- "${SLURM_SUBMIT_DIR:?Submit this script with sbatch}"
 
 # RUN_JAR, RUN_CONFIG and RUN_DIR override these defaults without editing the script.
+# Use a freshly rebuilt JAR containing the car-link speed preparation and reporting changes.
 jar="${RUN_JAR:-matsim-berlin.jar}"
 config="${RUN_CONFIG:-berlin-v7.2-pre-2.1-1pct.config.xml}"
 output="${RUN_DIR:-output/speed-elasticities}"
-# Each mode/factor pair is a separate experiment: vehicle maximum speed for bike/car, routing speed for walk.
+# Each pair is separate: bike vehicle cap, free-flow speed on links allowing car, or walk routing speed.
 modes=(bike car walk)
 # 0.9 reduces the speed parameter by 10%; 1.1 increases it by 10%.
 factors=(0.9 1.1)
@@ -58,7 +59,7 @@ fi
 [[ ! -e "$output/$name" ]] || { echo "Output already exists: $output/$name. Move it outside $output before retrying." >&2; exit 2; }
 
 # Prepare only inputs, outside the run directory so MATSim can create its own output.
-# Preparation writes a copied vehicle file or a walking-speed override; it leaves the source files untouched.
+# Preparation writes a network/vehicle copy or a walking-speed override; source files remain untouched.
 prepared="$output-inputs/$name"
 srun "$java_bin" "${jvm_args[@]}" -Xmx2G -Dmatsim.preferLocalDtds=true -cp "$jar" \
     org.matsim.prepare.PrepareSpeedExperiment --config "$config" --output "$prepared" --mode "$mode" --factor "$factor"

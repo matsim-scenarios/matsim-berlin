@@ -20,7 +20,11 @@ if [[ " $* " == *' org.matsim.prepare.PrepareSpeedExperiment '* ]]; then
     done
     mkdir -p "$output"
     : > "$output/run.args"
-    if [[ "$mode" != base ]]; then
+    if [[ "$mode" == car ]]; then
+        printf '%s\n' '--config:network.inputNetworkFile' "$output/a network's file.xml" > "$output/run.args"
+    elif [[ "$mode" == walk ]]; then
+        printf '%s\n' '--config:routing.teleportedModeParameters[mode=walk].teleportedModeSpeed' '1.23' > "$output/run.args"
+    elif [[ "$mode" == bike ]]; then
         printf '%s\n' '--config:vehicles.vehiclesFile' "$output/a vehicle's file.xml" > "$output/run.args"
     fi
 else
@@ -64,7 +68,11 @@ for script in calculateSpeedElasticities.sh calculateSpeedElasticitiesDsim.sh; d
         [[ "$(value --mode "$PREP_CAPTURE")" == "$mode" && "$(value --factor "$PREP_CAPTURE")" == "$factor" ]]
         [[ "$(value --config "$RUN_CAPTURE")" == "$RUN_CONFIG" && "$(value --output "$RUN_CAPTURE")" == "$RUN_DIR/$name" ]]
         grep -Fqx org.matsim.run.OpenBerlinScenarioWrapper "$RUN_CAPTURE"
-        if (( task > 0 )); then [[ "$(value --config:vehicles.vehiclesFile "$RUN_CAPTURE")" == "$RUN_DIR-inputs/$name/a vehicle's file.xml" ]]; fi
+        case "$mode" in
+            car) [[ "$(value --config:network.inputNetworkFile "$RUN_CAPTURE")" == "$RUN_DIR-inputs/$name/a network's file.xml" ]];;
+            bike) [[ "$(value --config:vehicles.vehiclesFile "$RUN_CAPTURE")" == "$RUN_DIR-inputs/$name/a vehicle's file.xml" ]];;
+            walk) [[ "$(value '--config:routing.teleportedModeParameters[mode=walk].teleportedModeSpeed' "$RUN_CAPTURE")" == 1.23 ]];;
+        esac
         if [[ "$script" == *Dsim* ]]; then grep -Fqx -- '--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED' "$RUN_CAPTURE"; fi
         if (( task == 0 )); then
             grep -Fqx -- '--dependency=afterok:9000' "$SBATCH_CAPTURE"

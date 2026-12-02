@@ -12,13 +12,15 @@ The monetary experiment launchers are `calculateElasticities.sh` and
 ## Speed elasticities
 
 Speed experiments use the same person-trip counting and demographic dashboard as the price
-experiments. They change the bike or car vehicle type's `maximumVelocity`, or the walking
-`teleportedModeSpeed`. Car speed is a vehicle cap: road speeds and congestion can still limit
-actual travel. The dashboard calls this **Car max speed**. Walking changes can also affect
-PT access, egress and transfers.
+experiments. Bike changes its vehicle type's `maximumVelocity`; walking changes `teleportedModeSpeed`.
+Car multiplies `freespeed` only on links whose allowed modes contain `car`, leaving all other
+links unchanged. The dashboard calls this **Car free-flow**. This changes a shared link parameter:
+buses, bikes or other vehicles on those same links may also be affected. Congestion and vehicle
+caps can still limit actual speeds. Walking changes can also affect PT access, egress and transfers.
 
-Build with Java 25+: `./mvnw clean package -DskipTests`. Upload the new shaded JAR as
-`matsim-berlin.jar` and the desired jobscript alongside the scenario config on the cluster.
+Build with Java 25+: `./mvnw clean package -DskipTests`. This car-link change needs a new build;
+the earlier `151-g93c7776` JAR still uses the car vehicle cap. Upload the new shaded JAR as
+`matsim-berlin.jar` and the updated jobscript alongside the scenario config on the cluster.
 Set `jar`/`RUN_JAR` if using a different filename. Then submit one of:
 
 ```bash
@@ -41,10 +43,11 @@ factors=(0.9 1.1)
 The default `#SBATCH --array=0-6` produces seven runs: task 0 is the continued base;
 tasks 1/2/3 are bike/car/walk ×0.9, and tasks 4/5/6 are bike/car/walk ×1.1. For different
 lists, the largest array ID is `number of modes * number of factors`. Factors must be
-finite and greater than zero. Vehicle maximum speeds must also be finite and positive;
-an unbounded maximum cannot define a meaningful percentage change.
+finite and greater than zero. Bike's vehicle maximum speed must be finite and positive.
+Car's unlimited vehicle maximum is retained: its factor applies to the network's finite
+free-flow speeds. Car preparation requires a static network containing links that allow car.
 
-`PrepareSpeedExperiment` writes a modified vehicle file or walk-speed overrides under
+`PrepareSpeedExperiment` writes a modified network, bike vehicle file or walk-speed overrides under
 `<RUN_DIR>-inputs/`. The normal Berlin runner then runs the simulation; a custom simulation
 run class is not required. The source config and vehicle file are preserved. SVN credentials
 use the normal `MATSIM_HTTP_USER` and `MATSIM_HTTP_PASSWORD` environment variables.
@@ -60,9 +63,13 @@ in the parent, with CSVs under `analysis/elasticities/`. Elasticity is
 `(trips / base_trips - 1) / (speed / base_speed - 1)`, including responses of all passenger
 modes and the existing demographic groups. Zero base demand, unchanged speeds and multiple
 speed changes receive blank elasticities with a status. Changed monetary parameters are rejected.
-The report reads the saved configs, persons, trips **and output vehicles**; speed factors
-come from their actual values, not the run-directory names. It includes the speed parameters
-in km/h and observed door-to-door trip speeds (`sum(distance) / sum(travel time)`) as a separate
+The report reads the saved configs, persons, trips, **output vehicles and output networks**;
+speed factors come from actual values, not run-directory names. It checks that every car-allowed
+link uses the same multiplier, other link speeds are unchanged, and link connectivity, lengths,
+capacities, lanes and allowed modes match. The car values in `speeds.csv` are length-weighted
+mean free-flow speeds on car-allowed links; their ratio equals that common multiplier.
+It includes the speed parameters in km/h and observed door-to-door trip speeds
+(`sum(distance) / sum(travel time)`) as a separate
 diagnostic when those trip columns are available. Observed speeds are not the denominator.
 
 To regenerate a report without simulating, use `createSpeedElasticitiesDashboard.sh` and edit
@@ -80,6 +87,11 @@ java -cp matsim-berlin.jar org.matsim.analysis.ElasticitiesAnalysis --speed --ou
 ```
 
 `--base` and explicit experiment directories also work, just as in the price report.
+Existing base, bike and walking runs can be reused if they have saved output networks.
+Once those runs have finished, upload the rebuilt JAR and updated script and retry just the
+two missing car tasks with `sbatch --array=2,5 calculateSpeedElasticitiesDsim.sh` (or the QSim
+script). This queues a new report after both car tasks succeed. Move any failed car output
+folders outside the experiment parent before retrying; completed runs are never overwritten.
 Run the focused checks with `./mvnw -Dtest=SpeedElasticitiesTest test` (Java 25+) and
 `bash src/test/sh/calculateSpeedElasticitiesTest.sh` (fake Slurm/Java, no simulation).
 

@@ -9,6 +9,7 @@ import org.matsim.api.core.v01.Coord;
 import org.matsim.api.core.v01.population.Leg;
 import org.matsim.core.config.ConfigUtils;
 import org.matsim.core.config.ConfigWriter;
+import org.matsim.core.network.NetworkUtils;
 import org.matsim.core.router.DefaultRoutingModules;
 import org.matsim.core.router.DefaultRoutingRequest;
 import org.matsim.core.scenario.ScenarioUtils;
@@ -20,11 +21,14 @@ import org.matsim.vehicles.VehicleUtils;
 import picocli.CommandLine;
 
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.zip.GZIPOutputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -40,10 +44,15 @@ class SpeedElasticitiesTest {
 		Path bike = write("faster bike", 1.1, 1, 1, 110, 95, 100);
 		Path slower = write("slower bike", 0.9, 1, 1, 95, 100, 100);
 		Path car = write("faster car", 1, 1.1, 1, 100, 105, 100);
+		Path slowerCar = write("slower car", 1, 0.9, 1, 100, 95, 100);
 		Path walk = write("slower walk", 1, 1, 0.9, 100, 100, 90);
+		// A prepared network has a different input path; the report must compare its saved link properties.
+		var carConfig = ConfigUtils.loadConfig(car.resolve("normal.output_config.xml").toString());
+		carConfig.network().setInputFile("prepared-network.xml.gz");
+		new ConfigWriter(carConfig).write(car.resolve("normal.output_config.xml").toString());
 		Path report = directory.resolve("comparison");
 		assertEquals(0, new CommandLine(new ElasticitiesAnalysis()).execute("--speed", "--base", base.toString(),
-			"--output", report.toString(), bike.toString(), slower.toString(), car.toString(), walk.toString()));
+			"--output", report.toString(), bike.toString(), slower.toString(), car.toString(), slowerCar.toString(), walk.toString()));
 		Map<String, String> row = overview(report, "faster bike", "bike");
 		assertEquals("1", row.get("Elasticity"));
 		assertEquals("100", row.get("Base trips"));
@@ -53,6 +62,12 @@ class SpeedElasticitiesTest {
 		assertEquals("-0.5", overview(report, "faster bike", "car").get("Elasticity"));
 		assertEquals("0.5", overview(report, "slower bike", "bike").get("Elasticity"));
 		assertEquals("0.5", overview(report, "faster car", "car").get("Elasticity"));
+		assertEquals("0.5", overview(report, "slower car", "car").get("Elasticity"));
+		assertEquals("Car free-flow +10%", overview(report, "faster car", "car").get("Scenario"));
+		assertEquals("54", table(report, "speeds.csv", "faster car", "car").get("Base speed [km/h]"));
+		assertEquals("59.4", table(report, "speeds.csv", "faster car", "car").get("Speed [km/h]"));
+		assertEquals("1.1", table(report, "speeds.csv", "faster car", "car").get("Factor"));
+		assertEquals("Length-weighted car-link free-flow speed", table(report, "speeds.csv", "faster car", "car").get("Parameter"));
 		assertEquals("1", overview(report, "slower walk", "walk").get("Elasticity"));
 		assertEquals("1.1", table(report, "speeds.csv", "faster bike", "bike").get("Factor"));
 		assertEquals("18", table(report, "speeds.csv", "faster bike", "bike").get("Base speed [km/h]"));
@@ -96,6 +111,7 @@ class SpeedElasticitiesTest {
 		config.vehicles().setVehiclesFile("normal.output_vehicles.xml.gz");
 		new ConfigWriter(config).write(input.toString());
 		byte[] original = Files.readAllBytes(base.resolve("normal.output_vehicles.xml.gz"));
+		byte[] originalNetwork = Files.readAllBytes(base.resolve("normal.output_network.xml.gz"));
 		for (String mode : List.of("bike", "car", "walk", "base")) {
 			Path prepared = directory.resolve("prepared-" + mode);
 			assertEquals(0, new CommandLine(new PrepareSpeedExperiment()).execute("--config", input.toString(),
@@ -103,14 +119,47 @@ class SpeedElasticitiesTest {
 			var adjusted = ConfigUtils.loadConfig(input.toString());
 			ConfigUtils.applyCommandline(adjusted, Files.readAllLines(prepared.resolve("run.args")).toArray(String[]::new));
 			var vehicles = VehicleUtils.createVehiclesContainer();
-			new MatsimVehicleReader(vehicles).readFile(mode.equals("car") || mode.equals("bike")
+			new MatsimVehicleReader(vehicles).readFile(mode.equals("bike")
 				? adjusted.vehicles().getVehiclesFile() : base.resolve("normal.output_vehicles.xml.gz").toString());
 			assertEquals(mode.equals("bike") ? 5.5 : 5, vehicles.getVehicleTypes().get(Id.createVehicleTypeId("bike")).getMaximumVelocity(), 1e-12);
-			assertEquals(mode.equals("car") ? 33 : 30, vehicles.getVehicleTypes().get(Id.createVehicleTypeId("car")).getMaximumVelocity(), 1e-12);
+			assertEquals(Double.POSITIVE_INFINITY, vehicles.getVehicleTypes().get(Id.createVehicleTypeId("car")).getMaximumVelocity());
 			assertEquals(20, vehicles.getVehicleTypes().get(Id.createVehicleTypeId("truck")).getMaximumVelocity(), 1e-12);
+			var network = NetworkUtils.readNetwork(adjusted.network().getInputFileURL(adjusted.getContext()).toString());
+			assertEquals(mode.equals("car") ? 33 : 30, network.getLinks().get(Id.createLinkId("car")).getFreespeed(), 1e-12);
+			assertEquals(mode.equals("car") ? 11 : 10, network.getLinks().get(Id.createLinkId("shared")).getFreespeed(), 1e-12);
+			assertEquals(5, network.getLinks().get(Id.createLinkId("bike-only")).getFreespeed(), 1e-12);
+			assertEquals(12, network.getLinks().get(Id.createLinkId("pt-only")).getFreespeed(), 1e-12);
 			assertEquals(mode.equals("walk") ? 1.32 : 1.2, adjusted.routing().getModeRoutingParams().get("walk").getTeleportedModeSpeed(), 1e-12);
 		}
 		assertArrayEquals(original, Files.readAllBytes(base.resolve("normal.output_vehicles.xml.gz")));
+		assertArrayEquals(originalNetwork, Files.readAllBytes(base.resolve("normal.output_network.xml.gz")));
+	}
+
+	@Test
+	void preparesCarReductionsAndRejectsUnrelatedNetworkChanges() throws Exception {
+		Path base = write("base", 1, 1, 1, 100, 100, 100);
+		Path prepared = directory.resolve("prepared-car");
+		Path input = base.resolve("normal.output_config.xml");
+		assertEquals(0, new CommandLine(new PrepareSpeedExperiment()).execute("--config", input.toString(),
+			"--output", prepared.toString(), "--mode", "car", "--factor", "0.9"));
+		var adjusted = ConfigUtils.loadConfig(input.toString());
+		ConfigUtils.applyCommandline(adjusted, Files.readAllLines(prepared.resolve("run.args")).toArray(String[]::new));
+		var reduced = NetworkUtils.readNetwork(adjusted.network().getInputFile());
+		assertEquals(27, reduced.getLinks().get(Id.createLinkId("car")).getFreespeed(), 1e-12);
+		assertEquals(9, reduced.getLinks().get(Id.createLinkId("shared")).getFreespeed(), 1e-12);
+		assertEquals(5, reduced.getLinks().get(Id.createLinkId("bike-only")).getFreespeed(), 1e-12);
+
+		for (String linkId : List.of("car", "bike-only")) {
+			Path experiment = write("invalid-" + linkId, 1, 1.1, 1, 100, 105, 100);
+			Path file = experiment.resolve("normal.output_network.xml.gz");
+			var network = NetworkUtils.readNetwork(file.toString());
+			network.getLinks().get(Id.createLinkId(linkId)).setFreespeed(40);
+			NetworkUtils.writeNetwork(network, file.toString());
+			var error = new StringWriter();
+			var command = new CommandLine(new ElasticitiesAnalysis()).setErr(new PrintWriter(error));
+			assertNotEquals(0, command.execute("--speed", "--base", base.toString(), "--output", directory.resolve("report").toString(), experiment.toString()));
+			assertTrue(error.toString().contains(linkId.equals("car") ? "Non-uniform car-link speed factor" : "Speed changed on a link without car"));
+		}
 	}
 
 	@Test
@@ -156,6 +205,7 @@ class SpeedElasticitiesTest {
 		Path run = Files.createDirectories(directory.resolve(name));
 		var config = ConfigUtils.createConfig();
 		config.plans().setInputFile("calibrated.output_plans.xml.gz");
+		config.network().setInputFile("normal.output_network.xml.gz");
 		config.routing().setNetworkModes(List.of("car", "bike"));
 		config.routing().getOrCreateModeRoutingParams("walk").setTeleportedModeSpeed(1.2 * walk);
 		var person = config.scoring().getOrCreateScoringParameters("person");
@@ -163,12 +213,34 @@ class SpeedElasticitiesTest {
 		person.getOrCreateModeParams("pt").setDailyMonetaryConstant(-2);
 		new ConfigWriter(config).write(run.resolve("normal.output_config.xml").toString());
 		var vehicles = VehicleUtils.createVehiclesContainer();
-		for (var mode : Map.of("bike", 5 * bike, "car", 30 * car, "truck", 20.0).entrySet()) {
+		// Berlin's car vehicle has no finite cap. Car factors are represented by the network below.
+		for (var mode : Map.of("bike", 5 * bike, "car", Double.POSITIVE_INFINITY, "truck", 20.0).entrySet()) {
 			var type = VehicleUtils.createVehicleType(Id.createVehicleTypeId(mode.getKey()));
 			type.setMaximumVelocity(mode.getValue());
 			vehicles.addVehicleType(type);
 		}
 		new MatsimVehicleWriter(vehicles).writeFile(run.resolve("normal.output_vehicles.xml.gz").toString());
+		var network = NetworkUtils.createNetwork();
+		var factory = network.getFactory();
+		var from = factory.createNode(Id.createNodeId("from"), new Coord(0, 0));
+		var to = factory.createNode(Id.createNodeId("to"), new Coord(600, 0));
+		network.addNode(from);
+		network.addNode(to);
+		for (String id : List.of("car", "shared", "bike-only", "pt-only")) {
+			var link = factory.createLink(Id.createLinkId(id), from, to);
+			link.setAllowedModes(switch (id) {
+				case "car" -> Set.of("car");
+				case "shared" -> Set.of("car", "bike", "pt");
+				case "bike-only" -> Set.of("bike");
+				default -> Set.of("pt");
+			});
+			link.setLength(id.equals("shared") ? 300 : 100);
+			link.setFreespeed(switch (id) { case "car" -> 30 * car; case "shared" -> 10 * car; case "bike-only" -> 5; default -> 12; });
+			link.setCapacity(1200);
+			link.setNumberOfLanes(1);
+			network.addLink(link);
+		}
+		NetworkUtils.writeNetwork(network, run.resolve("normal.output_network.xml.gz").toString());
 		compressed(run.resolve("normal.output_persons.csv.gz"), "person;subpopulation;age;income;employment;economic_status;zone\n"
 			+ "p;person;25;1000;job_full_time;low;1\ngoods;goodsTraffic;;;;;\n");
 		compressed(run.resolve("normal.output_trips.csv.gz"), "person;main_mode;traveled_distance;trav_time\n"
