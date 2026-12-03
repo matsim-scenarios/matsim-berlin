@@ -15,8 +15,8 @@ set -euo pipefail
 cd -- "${SLURM_SUBMIT_DIR:?Submit this script with sbatch}"
 
 # RUN_JAR, RUN_CONFIG and RUN_DIR override these defaults without editing the script.
-# Use a freshly rebuilt JAR containing the car-link speed preparation and reporting changes.
-jar="${RUN_JAR:-matsim-berlin.jar}"
+# Use a freshly rebuilt JAR containing the --reset-routes option and speed preparation.
+jar="${RUN_JAR:-matsim-berlin-7.2-SNAPSHOT-v7.1.1-152-gc2523df.jar}"
 config="${RUN_CONFIG:-berlin-v7.2-pre-2.1-1pct-dsim.config.xml}"
 output="${RUN_DIR:-output/speed-elasticities-dsim}"
 # Each pair is separate: bike vehicle cap, free-flow speed on links allowing car, or walk routing speed.
@@ -63,7 +63,8 @@ fi
 prepared="$output-inputs/$name"
 srun "$java_bin" "${jvm_args[@]}" -Xmx2G -Dmatsim.preferLocalDtds=true -cp "$jar" \
     org.matsim.prepare.PrepareSpeedExperiment --config "$config" --output "$prepared" --mode "$mode" --factor "$factor"
-args=(run --config "$config" --output "$output/$name" --runId "${name//./p}")
+# Reroute all retained plans with current settings, including the base; old teleported times must not survive.
+args=(run --config "$config" --output "$output/$name" --runId "${name//./p}" --reset-routes car,ride,walk,bike)
 # run.args contains one argument per line. The base file is empty, so it adds no overrides.
 while IFS= read -r option; do args+=("$option"); done < "$prepared/run.args"
 

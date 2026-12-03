@@ -68,6 +68,7 @@ for script in calculateSpeedElasticities.sh calculateSpeedElasticitiesDsim.sh; d
         [[ "$(value --mode "$PREP_CAPTURE")" == "$mode" && "$(value --factor "$PREP_CAPTURE")" == "$factor" ]]
         [[ "$(value --config "$RUN_CAPTURE")" == "$RUN_CONFIG" && "$(value --output "$RUN_CAPTURE")" == "$RUN_DIR/$name" ]]
         grep -Fqx org.matsim.run.OpenBerlinScenarioWrapper "$RUN_CAPTURE"
+        [[ "$(value --reset-routes "$RUN_CAPTURE")" == car,ride,walk,bike ]]
         case "$mode" in
             car) [[ "$(value --config:network.inputNetworkFile "$RUN_CAPTURE")" == "$RUN_DIR-inputs/$name/a network's file.xml" ]];;
             bike) [[ "$(value --config:vehicles.vehiclesFile "$RUN_CAPTURE")" == "$RUN_DIR-inputs/$name/a vehicle's file.xml" ]];;

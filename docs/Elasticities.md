@@ -18,9 +18,9 @@ links unchanged. The dashboard calls this **Car free-flow**. This changes a shar
 buses, bikes or other vehicles on those same links may also be affected. Congestion and vehicle
 caps can still limit actual speeds. Walking changes can also affect PT access, egress and transfers.
 
-Build with Java 25+: `./mvnw clean package -DskipTests`. This car-link change needs a new build;
-the earlier `151-g93c7776` JAR still uses the car vehicle cap. Upload the new shaded JAR as
-`matsim-berlin.jar` and the updated jobscript alongside the scenario config on the cluster.
+Build with Java 25+: `./mvnw clean package -DskipTests`. The JAR must include the
+`--reset-routes` runner option; the previously uploaded JAR 152 needs rebuilding for this change.
+Upload the newly built shaded JAR and the updated jobscript alongside the scenario config on the cluster.
 Set `jar`/`RUN_JAR` if using a different filename. Then submit one of:
 
 ```bash
@@ -31,7 +31,8 @@ sbatch calculateSpeedElasticitiesDsim.sh
 The scripts are in `src/main/sh/`. They load `java/openjdk25` automatically and use
 `berlin-v7.2-pre-2.1-1pct.config.xml` or `berlin-v7.2-pre-2.1-1pct-dsim.config.xml` by default.
 `RUN_CONFIG` and `JAVA_MODULE` override those settings. The DSim script includes its required
-JVM export. All other scenario settings, prices and calibrated input plans are retained.
+JVM export. Scenario settings, prices and calibrated input plans are retained, with stored routes
+and leg travel times reset as described below.
 
 Near the top of either script, edit:
 
@@ -51,6 +52,15 @@ free-flow speeds. Car preparation requires a static network containing links tha
 `<RUN_DIR>-inputs/`. The normal Berlin runner then runs the simulation; a custom simulation
 run class is not required. The source config and vehicle file are preserved. SVN credentials
 use the normal `MATSIM_HTTP_USER` and `MATSIM_HTTP_PASSWORD` environment variables.
+
+Every speed run, including the base, passes `--reset-routes car,ride,walk,bike` to the normal
+Berlin runner. It clears routes and leg travel times for these modes in **all retained plans**
+after loading the scenario. MATSim's initial preparation reroutes affected plans using the current
+network, vehicles and routing speeds before simulation, including any PT trips in those plans.
+This prevents teleported bike, ride and walk legs from keeping faster times from the original
+calibration when a speed is reduced. Car is simulated on the network and already responds to
+changed link speeds, but its routes are reset too. Persons, plan choices, activities and input
+files are retained. The option is off for ordinary Berlin runs unless explicitly supplied.
 
 Results go to `output/speed-elasticities/` or `output/speed-elasticities-dsim/`, with
 `base/`, `bike-0.9/`, `car-0.9/`, etc. as separate run directories. `RUN_DIR` changes the
@@ -83,16 +93,19 @@ sbatch --array=0 --cpus-per-task=1 --mem=4G --time=01:00:00 calculateSpeedElasti
 The standalone local command is:
 
 ```bash
-java -cp matsim-berlin.jar org.matsim.analysis.ElasticitiesAnalysis --speed --output output/speed-elasticities
+java -cp matsim-berlin-7.2-SNAPSHOT-v7.1.1-152-gc2523df.jar org.matsim.analysis.ElasticitiesAnalysis --speed --output output/speed-elasticities
 ```
 
 `--base` and explicit experiment directories also work, just as in the price report.
-Existing base, bike and walking runs can be reused if they have saved output networks.
-Once those runs have finished, upload the rebuilt JAR and updated script and retry just the
-two missing car tasks with `sbatch --array=2,5 calculateSpeedElasticitiesDsim.sh` (or the QSim
-script). This queues a new report after both car tasks succeed. Move any failed car output
-folders outside the experiment parent before retrying; completed runs are never overwritten.
-Run the focused checks with `./mvnw -Dtest=SpeedElasticitiesTest test` (Java 25+) and
+Rerun the base and all six experiments after enabling route resets, using a fresh `RUN_DIR`.
+Do not mix the previous results with runs that reset routes. For example:
+
+```bash
+RUN_JAR=/path/to/newly-built-matsim-berlin.jar RUN_DIR=output/speed-elasticities-dsim-rerouted \
+sbatch calculateSpeedElasticitiesDsim.sh
+```
+
+Run the focused checks with `./mvnw -Dtest=OpenBerlinRouteResetTest,SpeedElasticitiesTest test` (Java 25+) and
 `bash src/test/sh/calculateSpeedElasticitiesTest.sh` (fake Slurm/Java, no simulation).
 
 ## Standalone dashboard

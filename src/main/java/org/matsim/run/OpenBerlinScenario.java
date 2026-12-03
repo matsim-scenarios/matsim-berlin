@@ -8,6 +8,7 @@ import org.apache.logging.log4j.Logger;
 import org.matsim.analysis.AgentWiseComparison;
 import org.matsim.api.core.v01.Scenario;
 import org.matsim.api.core.v01.TransportMode;
+import org.matsim.api.core.v01.population.Leg;
 import org.matsim.application.MATSimAppCommand;
 import org.matsim.application.MATSimApplication;
 import org.matsim.application.analysis.population.VttsModule;
@@ -30,7 +31,9 @@ import org.matsim.simwrapper.SimWrapperModule;
 import picocli.CommandLine;
 
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.matsim.contrib.common.conventions.vsp.SubpopulationDefaultNames.*;
 import static org.matsim.core.config.groups.ReplanningConfigGroup.StrategySettings;
@@ -59,6 +62,10 @@ public class OpenBerlinScenario extends MATSimApplication {
 	/// (The issue here is that CR has switched this to {@link DefaultSelector#BestScore}, since this is in some sense more consistent with frozen randomness.
 	/// It has the problem that plans, especially after innovation switchoff, are rarely selected for re-evaluation if they do not have the best score.
 	/// yy Unclear /// how we want to proceed here. kai, oct'26)
+
+	@CommandLine.Option(names = "--reset-routes", split = ",",
+		description = "Clear stored routes and leg travel times for these modes in all input plans before initial routing.")
+	private Set<String> resetRoutes = new HashSet<>();
 
 	@CommandLine.Option(names = "--with-opening-times",
 		description = "Give the activity types their opening times. Off by default: the per-activity typical " +
@@ -155,6 +162,23 @@ public class OpenBerlinScenario extends MATSimApplication {
 
 	@Override
 	protected void prepareScenario(Scenario scenario) {
+		if (!resetRoutes.isEmpty()) {
+			int reset = 0;
+			for (var person : scenario.getPopulation().getPersons().values()) {
+				for (var plan : person.getPlans()) {
+					for (var element : plan.getPlanElements()) {
+						if (element instanceof Leg leg && resetRoutes.contains(leg.getMode())) {
+							// Missing routes make PrepareForSim reroute the plan using the current scenario settings.
+							leg.setRoute(null);
+							leg.setTravelTimeUndefined();
+							reset++;
+						}
+					}
+				}
+			}
+			log.info("Reset routes and travel times for {} legs in modes {}", reset, resetRoutes);
+		}
+
 		// yyyyyy there should be a scenario checker that checks if we are separating out the subpopulation scoring.
 		// Programmed by Ricardo.  Maybe this is not yet in 8.0-pre, but it should at least exist already in a comment.
 		// kai, oct'26
