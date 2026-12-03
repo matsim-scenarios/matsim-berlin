@@ -159,7 +159,7 @@ BB_ZONES_VKZ_4326 := $(BERLINPUBLIC)/berlin-v7.0/input/shp/berlinBrandenburg_Zon
 
 COUNTS_BERLIN_2018 := $(BERLINSHARED)/berlin-v5.5/original_data/vmz_counts_2018/Datenexport_2018_TU_Berlin.xlsx
 PLR_2013_2020 := $(BERLINSHARED)/data/statistik-berlin-brandenburg/PLR_2013_2020.csv
-SRV_PERSONS := $(BERLINSHARED)/data/SrV/2018/converted/table-persons.csv
+SRV_PERSONS := $(BERLINSHARED)/data/SrV/2018/converted/table-persons-income-class.csv
 SRV_ACTS := $(BERLINSHARED)/data/SrV/2018/converted/table-activities.csv
 BERLIN_COMMUTER := $(BERLINSHARED)/data/SrV/2018/converted/berlin-work-commuter.csv
 SRV_ZONES := $(BERLINSHARED)/data/SrV/2018/zones/zones.shp
