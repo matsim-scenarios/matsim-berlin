@@ -65,16 +65,19 @@ class SrVIncomeClassTest {
 	void halfNormalIncomeForOpenUpperClass() {
 		SplittableRandom rnd = new SplittableRandom(0);
 		double lower = 5600;
+		double upper = 8400;
+
+		assertThat(SrVIncomeClass._10.getUpperBound()).isEqualTo(upper);
 
 		double sum = 0;
 		for (int i = 0; i < N; i++) {
 			double income = SrVIncomeClass._10.sample(rnd);
-			assertThat(income).isGreaterThanOrEqualTo(lower).isLessThan(2 * lower);
+			assertThat(income).isGreaterThanOrEqualTo(lower).isLessThan(upper);
 			sum += income;
 		}
 
 		// Mean of a half-normal distribution: sigma * sqrt(2 / pi), truncation at 3 sigma has only a minor effect
-		double sigma = lower / 3;
-		assertThat(sum / N).isCloseTo(lower + sigma * Math.sqrt(2 / Math.PI), Offset.offset(30.0));
+		double sigma = (upper - lower) / 3;
+		assertThat(sum / N).isCloseTo(lower + sigma * Math.sqrt(2 / Math.PI), Offset.offset(20.0));
 	}
 }

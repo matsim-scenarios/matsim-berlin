@@ -27,9 +27,12 @@ public enum SrVIncomeClass {
 	/** 4600 to below 5600 EUR. */
 	_9(4600, 5600),
 	/**
-	 * 5600 EUR and more. This class is open in the survey, the upper bound used for sampling is twice the lower bound.
+	 * 5600 EUR and more. This class is open in the survey, the upper bound used for sampling is 1.5 times the lower bound.
+	 * <p>
+	 * Compared to the previously used income column, this upper bound yields a very similar mean income. In contrast to an
+	 * upper bound of lower bound + 1000 EUR, it does not create an accumulation of incomes just above 5600 EUR.
 	 */
-	_10(5600, 11200);
+	_10(5600, 8400);
 
 	private final double lowerBound;
 	private final double upperBound;
@@ -69,15 +72,16 @@ public enum SrVIncomeClass {
 	/**
 	 * Samples a monthly household net income [EUR] within this class.
 	 * Closed classes are sampled uniformly within their bounds. The open class {@link #_10} is sampled from a
-	 * half-normal distribution starting at the lower bound with sigma = lowerBound / 3, truncated at the upper bound.
+	 * half-normal distribution starting at the lower bound with sigma = (upperBound - lowerBound) / 3, truncated at the upper bound.
 	 */
 	public double sample(SplittableRandom rnd) {
 		if (this != _10)
 			return lowerBound + rnd.nextDouble() * (upperBound - lowerBound);
 
+		double sigma = (upperBound - lowerBound) / 3;
 		double income;
 		do {
-			income = lowerBound + Math.abs(rnd.nextGaussian()) * lowerBound / 3;
+			income = lowerBound + Math.abs(rnd.nextGaussian()) * sigma;
 		} while (income >= upperBound);
 
 		return income;
