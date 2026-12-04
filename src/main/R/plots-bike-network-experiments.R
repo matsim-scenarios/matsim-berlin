@@ -5,9 +5,9 @@ library(ggokabeito)
 
 # read data
 tt_per_dist_group_base <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-no-routes/mean_tt_per_distance_bin.csv") %>%
-  mutate(case = "base")
-tt_per_dist_group_teleported <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-teleported/mean_tt_per_distance_bin.csv") %>%
-  mutate(case = "teleported")
+  mutate(case = "network routes\n + teleported")
+tt_per_dist_group_teleported <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-teleported-no-routes-speed-2.98/mean_tt_per_distance_bin.csv") %>%
+  mutate(case = "fully teleported")
 tt_per_dist_group_qsim0.0 <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.0/mean_tt_per_distance_bin.csv") %>%
   mutate(case = "qsim0.0")
 tt_per_dist_group_qsim0.01 <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.01/mean_tt_per_distance_bin.csv") %>%
@@ -117,9 +117,9 @@ ggsave("tt_per_dist_group_car_plot.pdf", tt_per_dist_group_car_plot, dpi = 500, 
 
 # read data
 modal_dist_groups_base <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-no-routes/analysis/population/mode_share_per_dist.csv") %>%
-  mutate(case = "base")
-modal_dist_groups_teleported <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-teleported/analysis/population/mode_share_per_dist.csv") %>%
-  mutate(case = "teleported")
+  mutate(case = "network routes\n + teleported")
+modal_dist_groups_teleported <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-teleported-no-routes-speed-2.98/analysis/population/mode_share_per_dist.csv") %>%
+  mutate(case = "fully teleported")
 modal_dist_groups_qsim0.0 <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.0/analysis/population/mode_share_per_dist.csv") %>%
   mutate(case = "qsim0.0")
 modal_dist_groups_qsim0.01 <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.01/analysis/population/mode_share_per_dist.csv") %>%
@@ -131,7 +131,7 @@ modal_dist_groups_qsim0.2 <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_
 modal_dist_groups_qsim0.3 <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.3/analysis/population/mode_share_per_dist.csv") %>%
   mutate(case = "qsim0.3")
 modal_dist_groups_ref <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-no-routes/analysis/resources/mode_share_per_dist_ref.csv") %>%
-  mutate(case = "ref")
+  mutate(case = "reference")
 
 dist_levels_modal <- c(
   "0 - 1000",
@@ -143,7 +143,7 @@ dist_levels_modal <- c(
 )
 
 # Combine datasets
-combined_modal <- bind_rows(modal_dist_groups_base, modal_dist_groups_teleported, modal_dist_groups_qsim0.0, modal_dist_groups_qsim0.01, modal_dist_groups_qsim0.1, modal_dist_groups_qsim0.2, modal_dist_groups_qsim0.3, modal_dist_groups_ref) %>%
+combined_modal <- bind_rows(modal_dist_groups_teleported, modal_dist_groups_base, modal_dist_groups_qsim0.0, modal_dist_groups_qsim0.01, modal_dist_groups_qsim0.1, modal_dist_groups_qsim0.2, modal_dist_groups_qsim0.3, modal_dist_groups_ref) %>%
   mutate(dist_group = factor(dist_group, levels = dist_levels_modal)) %>%
   mutate(case = factor(case, levels = unique(case))) %>%
   mutate(
@@ -224,8 +224,8 @@ ggsave("modal_dist_group_car_plot.pdf", modal_dist_group_car_plot, dpi = 500, w 
 ############################################ bicycle speed elasticities plot ##################################################
 
 # read data
-# elasticities_share <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/bike_speed_elasticities_share_bike_network_paper.csv") %>%
-elasticities_share <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/bike_speed_elasticities_share_bike_network_paper_w_teleported_speed_2.98.csv") %>%
+elasticities_share <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/bike_speed_elasticities_share_bike_network_paper.csv") %>%
+# elasticities_share <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/bike_speed_elasticities_share_bike_network_paper_w_teleported_speed_2.98.csv") %>%
   mutate(
     elasticity = elasticity %>%
       na_if("#DIV/0!") %>%
@@ -234,9 +234,9 @@ elasticities_share <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network
   mutate(elasticity = as.numeric(elasticity)) %>% 
   mutate(
     case = case_when(
-      str_detect(run, "speed-2.98") ~ "teleported-speed-2.98",
-      str_detect(run, "base-case-ctd") ~ "base",
-      str_detect(run, "bike-teleported") ~ "teleported",
+      str_detect(run, "speed-2.98") ~ "fully-teleported-speed-2.98",
+      str_detect(run, "base-case-ctd") ~ "network routes\n + teleported",
+      str_detect(run, "bike-teleported") ~ "fully teleported",
       str_detect(run, "bike-in-qsim") ~ paste0("qsim", str_extract(run, "(?<=pce-)[0-9.]+")),
       TRUE ~ "Other"
     )
@@ -289,7 +289,7 @@ elasticities_no_0 <- elasticities_share %>%
 #   filter(elasticity != 0)
 
 elasticities_teleported <- elasticities_share %>% 
-  filter(str_detect(case, "teleported"))
+  filter(str_detect(case, "fully teleported"))
 
 shares_plot <- ggplot(
   elasticities_teleported,
