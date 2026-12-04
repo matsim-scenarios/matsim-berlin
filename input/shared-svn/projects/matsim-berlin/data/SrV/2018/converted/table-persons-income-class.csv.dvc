@@ -1,0 +1,13 @@
+md5: d32c68de3b6de0a6c7a4547f59066ba7
+frozen: true
+deps:
+- checksum: '"40553//projects/matsim-berlin/data/SrV/2018/converted/table-persons-income-class.csv"'
+  size: 34991155
+  hash: md5
+  path: 
+    remote://shared-svn/projects/matsim-berlin/data/SrV/2018/converted/table-persons-income-class.csv
+outs:
+- md5: affcf2e4be08d8987d790fe2ff272925
+  size: 34991155
+  hash: md5
+  path: table-persons-income-class.csv

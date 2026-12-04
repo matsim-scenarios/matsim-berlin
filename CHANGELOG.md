@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ### 7.2 (unreleased)
 - Plan selection uses **ChangeExpBeta** (the MATSim default) again; the pseudo-random trip error term is disabled
+- Income is now sampled from the SrV2018 household net income class (column `SrV18_income_class`, classes 1..10 as in SrV variable V_EINK)
+  - Classes 1..9 are sampled uniformly within the class bounds, the open upper class (>= 5600 €) from a half-normal distribution truncated at 8400 € (1.5 times the lower bound)
+  - As before, the sampled household income is divided by the equivalent household size, with a minimum of 249 €
 
 ### 7.0 (2025-11)
 - Major update to scoring function and parameters
