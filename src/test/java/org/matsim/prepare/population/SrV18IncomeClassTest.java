@@ -8,31 +8,31 @@ import java.util.SplittableRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class SrVIncomeClassTest {
+class SrV18IncomeClassTest {
 
 	private static final int N = 100_000;
 
 	@Test
 	void fromValue() {
 		for (int v = 1; v <= 10; v++) {
-			assertThat(SrVIncomeClass.fromValue(v).getValue()).isEqualTo(v);
+			assertThat(SrV18IncomeClass.fromValue(v).getValue()).isEqualTo(v);
 		}
 
-		assertThat(SrVIncomeClass.fromValue(1)).isEqualTo(SrVIncomeClass._1);
-		assertThat(SrVIncomeClass.fromValue(10)).isEqualTo(SrVIncomeClass._10);
+		assertThat(SrV18IncomeClass.fromValue(1)).isEqualTo(SrV18IncomeClass._1);
+		assertThat(SrV18IncomeClass.fromValue(10)).isEqualTo(SrV18IncomeClass._10);
 	}
 
 	@Test
 	void invalidValues() {
 		for (int v : new int[]{0, 11, -5, -9, -10}) {
-			assertThatThrownBy(() -> SrVIncomeClass.fromValue(v))
+			assertThatThrownBy(() -> SrV18IncomeClass.fromValue(v))
 				.isInstanceOf(IllegalArgumentException.class);
 		}
 	}
 
 	@Test
 	void boundsAreContiguous() {
-		SrVIncomeClass[] classes = SrVIncomeClass.values();
+		SrV18IncomeClass[] classes = SrV18IncomeClass.values();
 		assertThat(classes[0].getLowerBound()).isEqualTo(0);
 
 		for (int i = 1; i < classes.length; i++) {
@@ -44,8 +44,8 @@ class SrVIncomeClassTest {
 	void uniformIncomeWithinClassBounds() {
 		SplittableRandom rnd = new SplittableRandom(0);
 
-		for (SrVIncomeClass c : SrVIncomeClass.values()) {
-			if (c == SrVIncomeClass._10)
+		for (SrV18IncomeClass c : SrV18IncomeClass.values()) {
+			if (c == SrV18IncomeClass._10)
 				continue;
 
 			double sum = 0;
@@ -67,11 +67,11 @@ class SrVIncomeClassTest {
 		double lower = 5600;
 		double upper = 8400;
 
-		assertThat(SrVIncomeClass._10.getUpperBound()).isEqualTo(upper);
+		assertThat(SrV18IncomeClass._10.getUpperBound()).isEqualTo(upper);
 
 		double sum = 0;
 		for (int i = 0; i < N; i++) {
-			double income = SrVIncomeClass._10.sample(rnd);
+			double income = SrV18IncomeClass._10.sample(rnd);
 			assertThat(income).isGreaterThanOrEqualTo(lower).isLessThan(upper);
 			sum += income;
 		}
