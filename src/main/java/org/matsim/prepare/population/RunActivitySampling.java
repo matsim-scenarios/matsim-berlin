@@ -32,7 +32,7 @@ public final class RunActivitySampling implements MATSimAppCommand, PersonAlgori
 	private static final Logger log = LogManager.getLogger(RunActivitySampling.class);
 
 	/**
-	 * Column of the person table containing the SrV 2018 household net income class (1..10), see {@link SrVIncomeClass}.
+	 * Column of the person table containing the SrV 2018 household net income class (1..10), see {@link SrV18IncomeClass}.
 	 */
 	static final String INCOME_CLASS_COLUMN = "SrV18_income_class";
 
@@ -321,7 +321,7 @@ public final class RunActivitySampling implements MATSimAppCommand, PersonAlgori
 		PersonUtils.setLicence(person, row.get("driving_license").toLowerCase());
 
 		// Personal equivalent income: sampled household income divided by equivalent household size
-		double income = SrVIncomeClass.fromValue(Integer.parseInt(row.get(INCOME_CLASS_COLUMN))).sample(rnd)
+		double income = SrV18IncomeClass.fromValue(Integer.parseInt(row.get(INCOME_CLASS_COLUMN))).sample(rnd)
 			/ Double.parseDouble(row.get("equivalent_size"));
 
 		// Define a minimum income

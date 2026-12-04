@@ -6,7 +6,7 @@ import java.util.SplittableRandom;
  * Monthly household net income classes of the SrV 2018 survey (variable V_EINK, values 1..10).
  * Bounds are given in EUR per month, lower bound inclusive, upper bound exclusive.
  */
-public enum SrVIncomeClass {
+public enum SrV18IncomeClass {
 
 	/** Below 500 EUR. */
 	_1(0, 500),
@@ -37,7 +37,7 @@ public enum SrVIncomeClass {
 	private final double lowerBound;
 	private final double upperBound;
 
-	SrVIncomeClass(double lowerBound, double upperBound) {
+	SrV18IncomeClass(double lowerBound, double upperBound) {
 		this.lowerBound = lowerBound;
 		this.upperBound = upperBound;
 	}
@@ -47,7 +47,7 @@ public enum SrVIncomeClass {
 	 *
 	 * @throws IllegalArgumentException for any other value, e.g. the SrV codes for missing answers (-5, -9, -10)
 	 */
-	public static SrVIncomeClass fromValue(int value) {
+	public static SrV18IncomeClass fromValue(int value) {
 		if (value < 1 || value > values().length)
 			throw new IllegalArgumentException("Invalid SrV income class " + value + ", expected 1.." + values().length);
 
