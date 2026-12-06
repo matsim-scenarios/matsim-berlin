@@ -55,7 +55,7 @@ for script in calculateSpeedElasticities.sh calculateSpeedElasticitiesDsim.sh; d
     for task in {0..6}; do
         export SLURM_ARRAY_TASK_ID="$task"
         : > "$SBATCH_CAPTURE"
-        /bin/bash "$check_dir/spool/slurm_script" > "$check_dir/$script-$task.log" 2>&1
+        /bin/bash "$check_dir/spool/slurm_script" --walk-bike-taste-range=-3,3 > "$check_dir/$script-$task.log" 2>&1
         case "$task" in
             0) mode=base; factor=1.0; name=base;;
             1) mode=bike; factor=0.9; name=bike-0.9;;
@@ -69,6 +69,7 @@ for script in calculateSpeedElasticities.sh calculateSpeedElasticitiesDsim.sh; d
         [[ "$(value --config "$RUN_CAPTURE")" == "$RUN_CONFIG" && "$(value --output "$RUN_CAPTURE")" == "$RUN_DIR/$name" ]]
         grep -Fqx org.matsim.run.OpenBerlinScenarioWrapper "$RUN_CAPTURE"
         [[ "$(value --reset-routes "$RUN_CAPTURE")" == car,ride,walk,bike ]]
+        grep -Fqx -- '--walk-bike-taste-range=-3,3' "$RUN_CAPTURE"
         case "$mode" in
             car) [[ "$(value --config:network.inputNetworkFile "$RUN_CAPTURE")" == "$RUN_DIR-inputs/$name/a network's file.xml" ]];;
             bike) [[ "$(value --config:vehicles.vehiclesFile "$RUN_CAPTURE")" == "$RUN_DIR-inputs/$name/a vehicle's file.xml" ]];;
@@ -83,6 +84,7 @@ for script in calculateSpeedElasticities.sh calculateSpeedElasticitiesDsim.sh; d
     done
     /bin/bash "$REPORT_SCRIPT"
     grep -Fqx org.matsim.analysis.SpeedElasticitiesAnalysis "$RUN_CAPTURE"
+    if grep -Fq -- '--walk-bike-taste-range' "$RUN_CAPTURE"; then exit 1; fi
     grep -Fqx -- "$RUN_DIR/base" "$RUN_CAPTURE"
     for name in bike-0.9 car-0.9 walk-0.9 bike-1.1 car-1.1 walk-1.1; do grep -Fqx -- "$RUN_DIR/$name" "$RUN_CAPTURE"; done
 
@@ -90,6 +92,7 @@ for script in calculateSpeedElasticities.sh calculateSpeedElasticitiesDsim.sh; d
     export SLURM_ARRAY_TASK_ID=1 SLURM_ARRAY_TASK_MIN=1
     /bin/bash "$check_dir/spool/slurm_script" > "$check_dir/retry.log" 2>&1
     grep -Fqx -- '--dependency=afterok:9000' "$SBATCH_CAPTURE"
+    if grep -Fq -- '--walk-bike-taste-range' "$RUN_CAPTURE"; then exit 1; fi
     export FAIL_REPORT=1
     /bin/bash "$check_dir/spool/slurm_script" > "$check_dir/report-failure.log" 2>&1
     grep -Fq 'continuing the simulation' "$check_dir/report-failure.log"

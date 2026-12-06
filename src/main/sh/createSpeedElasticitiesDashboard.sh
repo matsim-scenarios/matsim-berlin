@@ -12,8 +12,8 @@
 set -euo pipefail
 cd -- "${SLURM_SUBMIT_DIR:?Submit this script with sbatch}"
 # RUN_DIR is the parent/report directory; BASE_RUN can select a baseline stored elsewhere.
-jar="${RUN_JAR:-matsim-berlin-7.2-SNAPSHOT-v7.1.1-152-gc2523df.jar}"
-output="${RUN_DIR:-output/speed-elasticities}"
+jar="${RUN_JAR:-matsim-berlin-7.2-SNAPSHOT-v7.1.1-153-g7d25452.jar}"
+output="${RUN_DIR:-output/speed-elasticities-rerouted}"
 base="${BASE_RUN:-$output/base}"
 # Leave this list empty to discover experiments under output, or list only the runs to compare.
 experiments=(

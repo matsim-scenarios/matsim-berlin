@@ -18,9 +18,9 @@ links unchanged. The dashboard calls this **Car free-flow**. This changes a shar
 buses, bikes or other vehicles on those same links may also be affected. Congestion and vehicle
 caps can still limit actual speeds. Walking changes can also affect PT access, egress and transfers.
 
-Build with Java 25+: `./mvnw clean package -DskipTests`. The JAR must include the
-`--reset-routes` runner option; the previously uploaded JAR 152 needs rebuilding for this change.
-Upload the newly built shaded JAR and the updated jobscript alongside the scenario config on the cluster.
+Build with Java 25+: `./mvnw clean package -DskipTests`. The scripts default to
+`matsim-berlin-7.2-SNAPSHOT-v7.1.1-153-g7d25452.jar`, which includes `--reset-routes`.
+Upload this shaded JAR and the updated jobscript alongside the scenario config on the cluster.
 Set `jar`/`RUN_JAR` if using a different filename. Then submit one of:
 
 ```bash
@@ -33,6 +33,32 @@ The scripts are in `src/main/sh/`. They load `java/openjdk25` automatically and 
 `RUN_CONFIG` and `JAVA_MODULE` override those settings. The DSim script includes its required
 JVM export. Scenario settings, prices and calibrated input plans are retained, with stored routes
 and leg travel times reset as described below.
+
+To add uniform person-specific bike and walk preferences, rebuild the JAR with the new
+`--walk-bike-taste-range` option and pass the bounds to either speed launcher:
+
+```bash
+RUN_JAR=/path/to/rebuilt-matsim-berlin.jar RUN_DIR=output/speed-elasticities-dsim-uniform-3 \
+sbatch calculateSpeedElasticitiesDsim.sh --walk-bike-taste-range=-3,3
+```
+
+Use `--walk-bike-taste-range=-4,4` for a wider range. These are additive offsets in utils to
+the existing **mode constants**, with separate draws for bike and walk. Only `subpopulation=person`
+agents receive new values. The runner stores them in `modeTasteVariations` and enables native
+`tasteVariations` scoring for persons, preserving income-dependent scoring and other taste entries.
+It updates the existing scoring parameter set; no scoring settings are copied. The configs' existing
+`excludeSubpopulations` entries keep commercial and freight agents excluded.
+Without the option, nothing is generated or enabled. Extra runner options are passed to every
+simulation task, including the base; use the same options when retrying individual tasks.
+Use a fresh `RUN_DIR` for each range to keep experiment sets separate.
+
+The draws follow the pseudo-random generator and warm-up approach from Rakow's Section 4.3.1:
+XoRoShiRo128++, a global seed and a context-specific 64-bit seed, and 100 discarded initial draws,
+as implemented in MATSim's `PseudoRandomScorer`. Here the context is **person + mode**, because
+these are person-level mode constants; Algorithm 6's origin-activity component is for trip errors.
+Thus a person's preferences stay fixed across trips, plans, iterations, population ordering and
+the base/experiment runs when the global random seed is unchanged. The values are written with
+the output population and can be inspected in `person_util_variations.csv.gz` (effective constants).
 
 Near the top of either script, edit:
 
@@ -62,7 +88,7 @@ calibration when a speed is reduced. Car is simulated on the network and already
 changed link speeds, but its routes are reset too. Persons, plan choices, activities and input
 files are retained. The option is off for ordinary Berlin runs unless explicitly supplied.
 
-Results go to `output/speed-elasticities/` or `output/speed-elasticities-dsim/`, with
+Results go to `output/speed-elasticities-rerouted/` or `output/speed-elasticities-dsim-rerouted/`, with
 `base/`, `bike-0.9/`, `car-0.9/`, etc. as separate run directories. `RUN_DIR` changes the
 parent. Existing run directories are refused before simulation; move an old failed directory
 outside the parent before retrying. Submitting, for example, `sbatch --array=2 <script>`
@@ -93,7 +119,7 @@ sbatch --array=0 --cpus-per-task=1 --mem=4G --time=01:00:00 calculateSpeedElasti
 The standalone local command is:
 
 ```bash
-java -cp matsim-berlin-7.2-SNAPSHOT-v7.1.1-152-gc2523df.jar org.matsim.analysis.ElasticitiesAnalysis --speed --output output/speed-elasticities
+java -cp matsim-berlin-7.2-SNAPSHOT-v7.1.1-153-g7d25452.jar org.matsim.analysis.ElasticitiesAnalysis --speed --output output/speed-elasticities-rerouted
 ```
 
 `--base` and explicit experiment directories also work, just as in the price report.
@@ -101,11 +127,10 @@ Rerun the base and all six experiments after enabling route resets, using a fres
 Do not mix the previous results with runs that reset routes. For example:
 
 ```bash
-RUN_JAR=/path/to/newly-built-matsim-berlin.jar RUN_DIR=output/speed-elasticities-dsim-rerouted \
 sbatch calculateSpeedElasticitiesDsim.sh
 ```
 
-Run the focused checks with `./mvnw -Dtest=OpenBerlinRouteResetTest,SpeedElasticitiesTest test` (Java 25+) and
+Run the focused checks with `./mvnw -Dtest=OpenBerlinRouteResetTest,OpenBerlinTasteVariationTest,SpeedElasticitiesTest test` (Java 25+) and
 `bash src/test/sh/calculateSpeedElasticitiesTest.sh` (fake Slurm/Java, no simulation).
 
 ## Standalone dashboard
