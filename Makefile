@@ -92,6 +92,7 @@ VENV_BIN ?= $(VENV)/bin
 VENV_PYTHON ?= python3.12
 PYTHON ?= $(VENV_BIN)/python
 NETCONVERT ?= $(VENV_BIN)/netconvert
+DVC ?= $(VENV_BIN)/dvc
 ifeq ($(strip $(VENV)),)
 $(error VENV must name a dedicated directory; its contents are wiped when the env is rebuilt)
 endif
@@ -113,7 +114,7 @@ ASC_CALIB_INITIAL ?= $(ASC_CALIB_INITIAL_$(SAMPLE))
 ## every trial. Empty means the parameters stay as they are in the generated config.
 ASC_CALIB_BASE_PARAMS ?=
 
-.PHONY: setup python-env prepare prepare-network-and-counts prepare-freight prepare-calibration prepare-run-cadyts prepare-initial prepare-asc-calibration analyze-freight
+.PHONY: setup python-env import prepare prepare-network-and-counts prepare-freight prepare-calibration prepare-run-cadyts prepare-initial prepare-asc-calibration analyze-freight
 .DELETE_ON_ERROR:
 
 ###################################
@@ -159,7 +160,7 @@ BB_ZONES_VKZ_4326 := $(BERLINPUBLIC)/berlin-v7.0/input/shp/berlinBrandenburg_Zon
 
 COUNTS_BERLIN_2018 := $(BERLINSHARED)/berlin-v5.5/original_data/vmz_counts_2018/Datenexport_2018_TU_Berlin.xlsx
 PLR_2013_2020 := $(BERLINSHARED)/data/statistik-berlin-brandenburg/PLR_2013_2020.csv
-SRV_PERSONS := $(BERLINSHARED)/data/SrV/2018/converted/table-persons.csv
+SRV_PERSONS := $(BERLINSHARED)/data/SrV/2018/converted/table-persons-income-class.csv
 SRV_ACTS := $(BERLINSHARED)/data/SrV/2018/converted/table-activities.csv
 BERLIN_COMMUTER := $(BERLINSHARED)/data/SrV/2018/converted/berlin-work-commuter.csv
 SRV_ZONES := $(BERLINSHARED)/data/SrV/2018/zones/zones.shp
@@ -706,6 +707,22 @@ $(VENV)/.stamp: requirements.txt
 
 python-env: $(VENV)/.stamp
 	echo "python env in $(VENV), built with $(VENV_PYTHON)"
+
+# Pin a file from one of the SVN remotes as a DVC import, e.g.
+#   make import FILE=shared-svn/projects/matsim-germany/regionalstatistik/commuter.csv
+# The first path component names the DVC remote, the rest is the path on it. The pointer file
+# lands at the same path under input/, next to the existing imports.
+IMPORT_REMOTE = $(firstword $(subst /, ,$(FILE)))
+IMPORT_PATH = $(patsubst $(IMPORT_REMOTE)/%,%,$(FILE))
+IMPORT_DEST = input/$(FILE)
+
+import:
+	@test -n "$(FILE)" -a "$(IMPORT_PATH)" != "$(FILE)" || { echo "usage: make import FILE=<dvc-remote>/<path-on-remote>" >&2; exit 1; }
+	@command -v $(DVC) >/dev/null || { echo "$(DVC) not found; run: make python-env" >&2; exit 1; }
+	@$(DVC) remote list | awk '{print $$1}' | grep -qx "$(IMPORT_REMOTE)" || { echo "unknown DVC remote '$(IMPORT_REMOTE)', see 'dvc remote list'" >&2; exit 1; }
+	mkdir -p $(dir $(IMPORT_DEST))
+	$(DVC) import-url remote://$(IMPORT_REMOTE)/$(IMPORT_PATH) $(IMPORT_DEST)
+	@echo "imported $(IMPORT_DEST) - add it to the INPUT section and commit the .dvc file"
 
 prepare-network-and-counts: $(NETWORK_MATSIM_PT) $(VMZ_COUNTS)
 	echo done
