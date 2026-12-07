@@ -23,6 +23,7 @@ import org.matsim.core.replanning.strategies.DefaultPlanStrategiesModule;
 import org.matsim.core.router.costcalculators.TravelDisutilityFactory;
 import org.matsim.core.router.util.TravelTime;
 import org.matsim.dashboard.BerlinDashboardProvider;
+import org.matsim.run.atap.AtapMode;
 import org.matsim.simwrapper.DashboardProvider;
 import org.matsim.simwrapper.SimWrapperConfigGroup;
 import org.matsim.simwrapper.SimWrapperModule;
@@ -79,6 +80,11 @@ public class OpenBerlinScenario extends MATSimApplication {
 	// yy what does "the existing output is compared without running" mean?  I do not understand.  compared with what?  not running what?  kai, oct'26
 	private Path agentWiseComparisonBase;
 
+	@CommandLine.Option(names = "--atap",
+		description = "Experimental: replan with ATAP (contrib atap) instead of MATSim's plans replanning, see AtapMode. " +
+			"Needs mobsim dsim.")
+	private boolean atap;
+
 	public static void main(String[] args) {
 		MATSimApplication.execute(OpenBerlinScenario.class, args);
 	}
@@ -125,9 +131,10 @@ public class OpenBerlinScenario extends MATSimApplication {
 		}
 
 		// the following are only for the person subpopulation
+		// (in ATAP mode with new routes for the new times, see AtapMode)
 		config.replanning().addStrategySettings(
 			new ReplanningConfigGroup.StrategySettings()
-				.setStrategyName( DefaultStrategy.TimeAllocationMutator )
+				.setStrategyName( atap ? DefaultStrategy.TimeAllocationMutator_ReRoute : DefaultStrategy.TimeAllocationMutator )
 				.setWeight(0.15)
 				.setSubpopulation(SUBPOP_PERSON)
 		);
@@ -148,6 +155,9 @@ public class OpenBerlinScenario extends MATSimApplication {
 		// add this here, otherwise the config-group can not materialize
 		ConfigUtils.addOrGetModule(config, EmissionsConfigGroup.class);
 		ConfigUtils.addOrGetModule(config, SimWrapperConfigGroup.class);
+
+		if (atap)
+			AtapMode.prepareConfig(config);
 
 		return config;
 	}
@@ -182,6 +192,8 @@ public class OpenBerlinScenario extends MATSimApplication {
 			}
 		});
 
+		if (atap)
+			AtapMode.prepareControler(controler);
 	}
 
 	@Override

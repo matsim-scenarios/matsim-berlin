@@ -1,5 +1,7 @@
-package org.matsim.prepare.choices;
+package org.matsim.run.atap;
 
+import com.google.inject.Inject;
+import com.google.inject.Singleton;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.matsim.api.core.v01.Id;
@@ -30,37 +32,35 @@ import java.io.UncheckedIOException;
 import java.util.*;
 
 /**
- * Experiment code, not in the tree (2026-11-20, experiment 2026-11-20-atap-pre3-dsim-1pct). Marginal car traffic for
- * dsim (matsim 2027.0-PR5248): the last mobsim's link traversals of every vehicle, and a car leg driven through them as
- * one more vehicle (others stay put, the car's own traversals left out). The qsim version (experiment
- * 2026-11-17-atap-smoke-v8pre-1pct) followed QueueWithBuffer; this one follows dsim's SimLink / SimBuffer / FlowCapacity /
- * KinematicWavesStorageCapacity / ActiveNodes / DefaultWait2Link, where a 1 % vehicle is pce/flowCapFactor on unscaled
- * links. Per time step dsim runs activities, pt, then the network engine (nodes, waiting vehicles, links), then
- * teleportation. The rules, in the sim's units (pce scaled, capacities unscaled):
+ * Marginal network traffic for dsim: the last mobsim's link traversals of every vehicle, and a network leg driven
+ * through them as one more vehicle (the others stay put, the leg's own vehicle is left out). Follows dsim's SimLink /
+ * SimBuffer / FlowCapacity / KinematicWavesStorageCapacity / ActiveNodes / DefaultWait2Link, where a vehicle of a 1 %
+ * sample is pce / flowCapFactor on unscaled links. Per time step dsim runs activities, pt, then the network engine
+ * (nodes, waiting vehicles, links), then teleportation. The rules, in the sim's units (pce scaled, capacities unscaled):
  * <ul>
- * <li>departure at d: into the start link's buffer at the first step t >= ceil(d) + 1 the buffer is free (VehicleEntersTraffic
- * is that time; from the data: always d + 1 when free, the car does not go through the queue, so it waits only for the
- * vehicles that entered the buffer before it was ready); queue on a link entered at t_in: earliest exit e = t_in + length / min(freespeed, vmax), into the buffer
- * at the first step t >= ceil(e) after all vehicles ahead in the queue (passing queue, ordered by e) have left it, and
- * after the buffer's outflow capacity allows: the buffer holds one 1 % car, and after the previous vehicle (pce p) left it
- * at x the capacity accumulates from x - 1 at capPerSec, so the next one enters at the first t with
- * (t - x + 2) capPerSec - p > 1e-10, i.e. leaves floor(x + p / capPerSec) or later;</li>
+ * <li>departure at d: into the start link's buffer at the first step t >= ceil(d) + 1 the buffer is free
+ * (VehicleEntersTraffic is that time; the car does not go through the queue, so it waits only for the vehicles that
+ * entered the buffer before it was ready); queue on a link entered at t_in: earliest exit e = t_in + length /
+ * min(freespeed, vmax), into the buffer at the first step t >= ceil(e) after all vehicles ahead in the queue (passing
+ * queue, ordered by e) have left it, and after the buffer's outflow capacity allows: the buffer holds one 1 % car, and
+ * after the previous vehicle (pce p) left it at x the capacity accumulates from x - 1 at capPerSec, so the next one
+ * enters at the first t with (t - x + 2) capPerSec - p > 1e-10, i.e. leaves floor(x + p / capPerSec) or later;</li>
  * <li>from the buffer onto the next link at the first node step t >= buffer entry + 1 at which that link accepts (storage:
  * vehicles from their entry until they leave its queue, then their hole for length / 15 km/h, together below the
  * storage capacity; inflow capacity: lanes / 7.5 / (1 / 15 km/h + 1 / freespeed) per second, charged pce per entrant,
  * accumulated up to one second's worth, positive), or stuck: t > buffer entry + 30;</li>
  * <li>arrival: when it leaves the last link's queue, ceil(e) or after the vehicles ahead.</li>
  * </ul>
- * Others' buffer entries are not in the events: min(their link leave - 1, their outflow bound). Validation: {@link #BENCH}
- * (re-drives every recorded car leg from its departure, own traversals left out, against the recorded times).
+ * Others' buffer entries are not in the events: min(their link leave - 1, their outflow bound). Validation:
+ * {@link #setBench} re-drives every recorded car leg from its departure, own traversals left out, against the recorded
+ * times.
  */
+@Singleton
 public final class MarginalTraffic implements LinkEnterEventHandler, LinkLeaveEventHandler, VehicleEntersTrafficEventHandler,
 	VehicleLeavesTrafficEventHandler, PersonDepartureEventHandler, AfterMobsimListener {
 
 	private static final Logger log = LogManager.getLogger(MarginalTraffic.class);
 	private static final double VH = 15 / 3.6, STUCK = 30, EPS = 1e-10, SCAN = 7200;
-	/** If set: at the end of the next mobsim, re-drive every recorded car leg and write PREFIX-legs.csv.gz, PREFIX-links.csv.gz. */
-	public static volatile String BENCH = null;
 
 	private static final class Trav {
 		final Id<Vehicle> veh;
@@ -113,10 +113,20 @@ public final class MarginalTraffic implements LinkEnterEventHandler, LinkLeaveEv
 	private final List<RecLeg> legs = new ArrayList<>();
 	private volatile Map<Id<Link>, LinkData> index = null;
 	private VehicleType carType = null;
+	private volatile String bench = null;
 
+	@Inject
 	public MarginalTraffic(Scenario scenario) {
 		this.scenario = scenario;
 		this.scale = 1 / scenario.getConfig().qsim().getFlowCapFactor();
+	}
+
+	/**
+	 * At the end of the next mobsim, re-drive every recorded car leg through the others' traffic and write
+	 * prefix-legs.csv.gz and prefix-links.csv.gz (recorded against predicted times).
+	 */
+	public void setBench(String prefix) {
+		this.bench = prefix;
 	}
 
 	private static boolean skip(Id<Link> l) {
@@ -143,7 +153,7 @@ public final class MarginalTraffic implements LinkEnterEventHandler, LinkLeaveEv
 			return;
 		Trav t = new Trav(e.getVehicleId(), e.getLinkId(), e.getTime(), true);
 		open.put(e.getVehicleId(), t);
-		if (BENCH != null && "car".equals(e.getNetworkMode())) {
+		if (bench != null && "car".equals(e.getNetworkMode())) {
 			RecLeg l = new RecLeg();
 			l.veh = e.getVehicleId();
 			l.dep = lastDep.getOrDefault(e.getPersonId(), e.getTime());
@@ -353,9 +363,9 @@ public final class MarginalTraffic implements LinkEnterEventHandler, LinkLeaveEv
 		}
 		index = idx;
 		log.info("marginal traffic (dsim rules): {} traversals on {} links", done.size(), idx.size());
-		if (BENCH != null) {
-			bench(BENCH);
-			BENCH = null;
+		if (bench != null) {
+			bench(bench);
+			bench = null;
 		}
 	}
 

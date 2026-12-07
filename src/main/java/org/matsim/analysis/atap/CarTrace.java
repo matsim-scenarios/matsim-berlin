@@ -1,4 +1,4 @@
-package org.matsim.prepare.choices;
+package org.matsim.analysis.atap;
 
 import org.matsim.api.core.v01.Id;
 import org.matsim.api.core.v01.events.*;
@@ -18,11 +18,12 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Experiment code, not in the tree (2026-11-19, experiment 2026-11-17-atap-smoke-v8pre-1pct). Records car traffic
- * events as CSV rows (type, time, person, vehicle, link, mode, tt): the qsim's when registered as an events handler for
- * the mobsim, the emulator's when passed to EmulationEngine.emulate (several emulation threads, hence synchronized).
+ * Records car traffic events as CSV rows (type, time, person, vehicle, link, mode, tt): the mobsim's when registered as
+ * an events handler, the emulator's when passed to EmulationEngine.emulate (several emulation threads, hence
+ * synchronized).
  * Departures and arrivals only for legs of mode car. tt: on link entries, the car TravelTime's value at the entry time
- * (the bin the emulator would read). The emulator's vehicle id is the person id, the qsim's the person's car.
+ * (the bin ATAP's own network emulator would read). The emulator's vehicle id is the person id, the mobsim's the
+ * person's car.
  */
 public final class CarTrace implements PersonDepartureEventHandler, PersonArrivalEventHandler, VehicleEntersTrafficEventHandler,
 	VehicleLeavesTrafficEventHandler, LinkEnterEventHandler, LinkLeaveEventHandler, PersonStuckEventHandler {
