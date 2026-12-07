@@ -39,8 +39,8 @@ import static org.matsim.core.replanning.strategies.DefaultPlanStrategiesModule.
  * <p>
  * ATAP's replanning, emulation engine and plan emulator are patched copies of the contrib's classes ({@link
  * org.matsim.run.atap.patched}), bound in place of the contrib's ({@link #patchedModule()}); each class says what it
- * copies and whether its changes are general, scenario-specific or debatable. Repair rounds, route cache, switch-split
- * records and the selector seed are {@link AtapModeConfigGroup} parameters ({@code --config:atapMode.*}); a run with
+ * copies and whether its changes are general, scenario-specific or debatable. Route cache, switch-split records and
+ * the selector seed are {@link AtapModeConfigGroup} parameters ({@code --config:atapMode.*}); a run with
  * {@code controller.firstIteration} K &gt; 0 continues ATAP's replanning counter at K and starts warm.
  * <p>
  * The routes come from MATSim's own routers, unchanged; the pt emulator applies the mobsim's boarding rule to them.

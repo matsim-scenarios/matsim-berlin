@@ -20,15 +20,6 @@ public final class AtapModeConfigGroup extends ReflectiveConfigGroup {
 	public static final String GROUP_NAME = "atapMode";
 
 	@Parameter
-	@Comment("Extra rounds of the run's strategies in each replanning, only for the persons whose best plan still emulates "
-		+ "below repairBelow (broken days). 0: none, as in the contrib.")
-	public int repairRounds = 20;
-
-	@Parameter
-	@Comment("Score below which a person's best plan counts as broken for repairRounds.")
-	public double repairBelow = 0.0;
-
-	@Parameter
 	@Comment("Routing modes whose routes are cached across replannings: their router must return the same result for "
 		+ "the same request in every iteration.")
 	public Set<String> routeCacheModes = Set.of(TransportMode.pt, TransportMode.walk);

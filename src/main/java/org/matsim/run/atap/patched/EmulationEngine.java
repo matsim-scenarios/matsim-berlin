@@ -46,7 +46,6 @@ import org.matsim.core.config.ConfigUtils;
 import org.matsim.core.events.EventsUtils;
 import org.matsim.core.events.handler.EventHandler;
 import org.matsim.core.population.PersonUtils;
-import org.matsim.core.population.PopulationUtils;
 import org.matsim.core.replanning.ReplanningContext;
 import org.matsim.core.replanning.StrategyManager;
 import org.matsim.core.replanning.selectors.BestPlanSelector;
@@ -57,7 +56,6 @@ import org.matsim.core.scoring.ScoringFunctionFactory;
 import com.google.inject.Inject;
 import com.google.inject.Provider;
 
-import org.matsim.run.atap.AtapModeConfigGroup;
 import se.vti.emulation.EmulationConfigGroup;
 import se.vti.emulation.handlers.EmulationHandler;
 
@@ -74,9 +72,6 @@ import se.vti.emulation.handlers.EmulationHandler;
  * the scoring function factory provider is synchronized. <b>General patch</b>: with EventsToScore on the whole
  * scenario every batch costs the whole population, so an emulation pass grows quadratically with the population; the
  * scores are the same.</li>
- * <li>{@code atapMode.repairRounds} more rounds of the run's strategies for the persons whose best plan still emulates
- * below {@code atapMode.repairBelow} (broken days, such as one that no longer fits into the simulated period).
- * <b>Debatable</b>: no new kind of move, but more draws for some agents than plain MATSim would give them.</li>
  * <li>{@link RouteCache#startIteration()} at the start of each replanning (the cache itself is a TripRouter binding,
  * see {@link RouteCache}).</li>
  * </ul>
@@ -98,7 +93,6 @@ public class EmulationEngine {
 	private final Provider<Set<EmulationHandler>> emulationHandlerProvider;
 	private final Provider<ScoringFunctionFactory> scoringFunctionFactoryProvider;
 	private final RouteCache routeCache;
-	private final AtapModeConfigGroup modeConfig;
 
 	// -------------------- CONSTRUCTION --------------------
 
@@ -115,7 +109,6 @@ public class EmulationEngine {
 		this.emulationHandlerProvider = emulationHandlerProvider;
 		this.scoringFunctionFactoryProvider = scoringFunctionFactoryProvider;
 		this.routeCache = routeCache;
-		this.modeConfig = ConfigUtils.addOrGetModule(config, AtapModeConfigGroup.class);
 	}
 
 	// -------------------- STATIC UTILITIES --------------------
@@ -167,35 +160,6 @@ public class EmulationEngine {
 
 			logger.info(String.format("Finished replanning iteration %d/%d", i + 1,
 					this.ierConfig.getIterationsPerCycle()));
-		}
-
-		// Change: atapMode.repairRounds more rounds of the same strategies with the same weights (MATSim's own moves, no
-		// new mutation), only for the persons whose best plan so far emulates below atapMode.repairBelow, i.e. broken
-		// days: more search where one step of a mutator can't get a day back into the simulated period.
-		final int repairRounds = this.modeConfig.repairRounds;
-		if (repairRounds > 0) {
-			final double below = this.modeConfig.repairBelow;
-			final Population broken = PopulationUtils.createPopulation(this.scenario.getConfig());
-			for (Person person : this.scenario.getPopulation().getPersons().values()) {
-				final Plan plan = person.getSelectedPlan();
-				if (plan != null && plan.getScore() != null && plan.getScore() < below) {
-					broken.addPerson(person);
-				}
-			}
-			final double before = broken.getPersons().values().stream().mapToDouble(p -> p.getSelectedPlan().getScore()).sum();
-			for (int r = 0; r < repairRounds && !broken.getPersons().isEmpty(); r++) {
-				final Level originalLogLevel = LogManager.getRootLogger().getLevel();
-				Configurator.setRootLevel(Level.ERROR);
-				this.strategyManager.run(broken, matsimIteration, replanningContext);
-				Configurator.setRootLevel(originalLogLevel);
-				this.emulate(broken.getPersons().values(), matsimIteration, listOfMode2travelTime, null,
-						overrideTravelTimesFromFirstListEntry);
-				selectBestPlans(broken);
-				removeUnselectedPlans(broken);
-			}
-			final double after = broken.getPersons().values().stream().mapToDouble(p -> p.getSelectedPlan().getScore()).sum();
-			logger.warn(String.format("repairRounds %d for %d persons below %.1f: emulated score sum %.1f -> %.1f", repairRounds,
-					broken.getPersons().size(), below, before, after));
 		}
 	}
 

@@ -32,7 +32,7 @@ import com.google.inject.Singleton;
  * A cache of routing results for routing modes whose result is a function of the request. Key: routing mode, origin and
  * destination (facility id, else link id and coord), departure time (exact), person, trip attributes. A hit returns a
  * deep copy of the routing module's result; the stored template is a deep copy taken right after the module returned.
- * Why: ATAP routes many candidate plans per iteration (the cheap strategy rounds and the repair rounds), and most of
+ * Why: ATAP routes many candidate plans per iteration (several rounds of the cheap strategies), and most of
  * their routing requests repeat; caching them shortens the strategy runs of a replanning by about a third at 10 %
  * Berlin.
  * <p>
