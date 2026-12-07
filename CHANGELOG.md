@@ -7,6 +7,9 @@ All notable changes to this project will be documented in this file.
 - Income is now sampled from the SrV2018 household net income class (column `SrV18_income_class`, classes 1..10 as in SrV variable V_EINK)
   - Classes 1..9 are sampled uniformly within the class bounds, the open upper class (>= 5600 €) from a half-normal distribution truncated at 8400 € (1.5 times the lower bound)
   - As before, the sampled household income is divided by the equivalent household size, with a minimum of 249 €
+- Survey days with a trip reported over 150 km (1.2 % of the SrV person days) give the person a stay-home plan (`activity-sampling --max-trip-dist`)
+  - Location choice could only place them on the farthest facilities of the model area, the Dömitz/Elbe corner 160 km NW, whatever their real direction; there they filled the line-944 buses and carried 14 % of the residents' person-km
+  - The mode share targets of the calibration leave these days out as well (pt -0.14, bike +0.11 percentage points)
 
 ### 7.0 (2025-11)
 - Major update to scoring function and parameters

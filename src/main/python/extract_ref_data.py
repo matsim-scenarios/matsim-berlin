@@ -3,7 +3,10 @@
 
 import numpy as np
 import os
-from matsim.scenariogen.data import EconomicStatus, TripMode, preparation, run_create_ref_data
+from matsim.scenariogen.data import EconomicStatus, TripMode, Purpose, SourceDestinationGroup, preparation, run_create_ref_data
+
+MAX_TRIP_DIST = 150
+""" Survey days with a trip reported over this many km are left out, as activity-sampling --max-trip-dist does in the pipeline. """
 
 
 def person_filter(df):
@@ -37,7 +40,33 @@ def person_filter(df):
     return df
 
 
+def max_reported_distance(trips):
+    """ Per person, the longest distance in km that the pipeline's plan of this day carries
+    (RunActivitySampling.maxReportedDistance): the longest trip, or the distance travelled before the first arrival home. """
+
+    def one(t):
+        t = t.sort_values("n")
+        d = t.gis_length.to_numpy()
+        # activity types as preparation.create_activities builds them: the source of the first trip, then each trip's purpose
+        types = [SourceDestinationGroup(t.sd_group.iloc[0]).source()] + list(t.purpose)
+        home_dist = 0.0
+        for i, typ in enumerate(types):
+            if i > 0:
+                home_dist += d[i - 1]
+            # as in RunActivitySampling.createPlan: first and last activities that are other are home
+            if typ == Purpose.HOME or (typ == Purpose.OTHER and (i == 0 or i == len(types) - 1)):
+                break
+        return max(d.max(), home_dist)
+
+    return trips.groupby("p_id")[["n", "gis_length", "purpose", "sd_group"]].apply(one)
+
+
 def trip_filter(df):
+    # The pipeline gives days with a trip over MAX_TRIP_DIST km a stay-home plan, so their trips are left out here as
+    # well; the persons remain, as not travelling. Before the mode filter below: the long trip may be by other mode.
+    far = max_reported_distance(df)
+    df = df[~df.p_id.isin(far[far > MAX_TRIP_DIST].index)].copy()
+
     # Motorcycles are counted as cars
     df.loc[df.main_mode == TripMode.MOTORCYCLE, "main_mode"] = TripMode.CAR
 

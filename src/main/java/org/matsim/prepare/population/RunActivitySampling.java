@@ -22,6 +22,7 @@ import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.concurrent.atomic.LongAdder;
 
 @CommandLine.Command(
 	name = "activity-sampling",
@@ -51,6 +52,14 @@ public final class RunActivitySampling implements MATSimAppCommand, PersonAlgori
 	private Path activityPath;
 	@CommandLine.Option(names = "--seed", description = "Seed used to sample plans", defaultValue = "1")
 	private long seed;
+	@CommandLine.Option(names = "--max-trip-dist", description = "Persons whose survey day has a reported distance " +
+		"over this many km (any trip, or the way to the first home activity) keep their stay-home plan. Default: no limit.")
+	private double maxTripDist = Double.POSITIVE_INFINITY;
+
+	/**
+	 * Persons that kept the stay-home plan because of {@link #maxTripDist}.
+	 */
+	private final LongAdder keptHome = new LongAdder();
 
 	private PopulationFactory factory;
 	private PersonMatcher matcher;
@@ -65,14 +74,51 @@ public final class RunActivitySampling implements MATSimAppCommand, PersonAlgori
 	 * Constructor that allows to use the run method directly and not as command.
 	 */
 	RunActivitySampling(PersonMatcher matcher, Map<String, List<CSVRecord>> activities, PopulationFactory factory, long seed) {
+		this(matcher, activities, factory, seed, Double.POSITIVE_INFINITY);
+	}
+
+	/**
+	 * As above, with the limit of {@code --max-trip-dist} in km.
+	 */
+	RunActivitySampling(PersonMatcher matcher, Map<String, List<CSVRecord>> activities, PopulationFactory factory, long seed, double maxTripDist) {
 		this.matcher = matcher;
 		this.activities.putAll(activities);
 		this.factory = factory;
 		this.seed = seed;
+		this.maxTripDist = maxTripDist;
 	}
 
 	public static void main(String[] args) {
 		new RunActivitySampling().execute(args);
+	}
+
+	/**
+	 * The longest distance in km that a plan created from these activities carries in its {@code orig_dist}
+	 * attributes: the longest reported trip, or the distance travelled before the first arrival home, which
+	 * {@link #createPlan} puts on the first activity. Location choice places the activities by these distances.
+	 */
+	static double maxReportedDistance(List<CSVRecord> activities) {
+		double max = 0;
+		double homeDist = 0;
+		boolean arrivedHome = false;
+
+		for (int i = 0; i < activities.size(); i++) {
+			CSVRecord act = activities.get(i);
+			double legDist = Double.parseDouble(act.get("leg_dist"));
+
+			if (i > 0)
+				max = Math.max(max, legDist);
+
+			if (!arrivedHome)
+				homeDist += legDist;
+
+			// as in createPlan: first and last activities that are other are home
+			String type = act.get("type");
+			if (type.equals("home") || (type.equals("other") && (i == 0 || i == activities.size() - 1)))
+				arrivedHome = true;
+		}
+
+		return Math.max(max, homeDist);
 	}
 
 	/**
@@ -268,6 +314,10 @@ public final class RunActivitySampling implements MATSimAppCommand, PersonAlgori
 
 		log.info("Processed {} persons, mobile persons: {}%", size, 100 * mobile);
 
+		if (keptHome.sum() > 0)
+			log.info("Of these, {} persons kept the stay-home plan, because their survey day has a reported distance over {} km",
+				keptHome.sum(), maxTripDist);
+
 		return 0;
 	}
 
@@ -295,6 +345,13 @@ public final class RunActivitySampling implements MATSimAppCommand, PersonAlgori
 
 				if (activities.size() == 0)
 					throw new AssertionError("Activities for mobile agent can not be empty.");
+
+				// Location choice only knows facilities inside the model area, so it puts activities beyond its reach on
+				// the farthest facilities it has. Such a day is spent mostly outside the area: the person stays home.
+				if (maxReportedDistance(activities) > maxTripDist) {
+					keptHome.increment();
+					return;
+				}
 
 				person.removePlan(person.getSelectedPlan());
 				Plan plan = createPlan(Attributes.getHomeCoord(person), activities, rnd, factory);

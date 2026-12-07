@@ -52,6 +52,10 @@ public class AssignReferencePopulation implements MATSimAppCommand {
 	@CommandLine.Option(names = "--output", description = "Output population path.", required = true)
 	private Path output;
 
+	@CommandLine.Option(names = "--max-trip-dist", description = "Survey persons whose day has a reported distance " +
+		"over this many km (any trip, or the way to the first home activity) are not used, as in activity-sampling. Default: no limit.")
+	private double maxTripDist = Double.POSITIVE_INFINITY;
+
 	@CommandLine.Mixin
 	private ShpOptions shp;
 
@@ -105,6 +109,11 @@ public class AssignReferencePopulation implements MATSimAppCommand {
 				continue;
 
 			if (p.get("mobile_on_day").equals("false"))
+				continue;
+
+			// activity-sampling gives such days a stay-home plan, so they are no reference for the simulated days
+			List<CSVRecord> acts = planBuilder.getActivities().get(e.getKey());
+			if (acts != null && RunActivitySampling.maxReportedDistance(acts) > maxTripDist)
 				continue;
 
 			long zone = planBuilder.findHomeZone(e.getKey());

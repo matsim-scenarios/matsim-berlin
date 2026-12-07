@@ -407,10 +407,16 @@ $(BERLIN_BRANDENBURG_STATIC): $(BERLIN_ONLY) $(BRANDENBURG_ONLY) $(REGIOSTAR) | 
 
 	$(JAVA_APP) prepare lookup-regiostar --input $@ --output $@ --xls $(word 3, $^)
 
+# --max-trip-dist: survey days with a trip reported over 150 km (1.2 % of SrV person days, 28 % of the reported km) get a
+# stay-home plan. Location choice can only place activities inside the facility area, so such trips ended on its
+# farthest facilities, the Doemitz/Elbe corner 160 km NW, whatever their true direction; there they filled the line-944
+# buses and carried 14 % of the residents' person-km. calibrate.py's targets leave these days out the same way.
 $(BERLIN_BRANDENBURG_ACTS): $(BERLIN_BRANDENBURG_STATIC) $(SRV_PERSONS) $(SRV_ACTS) $(SRV_ZONES) $(FACILITIES_XML) $(NETWORK_MATSIM) | setup
-	$(JAVA_APP) prepare activity-sampling --seed 1 --input $< --output $@ --persons $(word 2, $^) --activities $(SRV_ACTS)
+	$(JAVA_APP) prepare activity-sampling --seed 1 --input $< --output $@ --persons $(word 2, $^) --activities $(SRV_ACTS)\
+	 --max-trip-dist 150
 
 	$(JAVA_APP) prepare assign-reference-population --population $@ --output $@\
+	 --max-trip-dist 150\
 	 --persons $(word 2, $^)\
 	 --activities $(word 3, $^)\
 	 --shp $(word 4,$^)\

@@ -33,13 +33,18 @@ initial = {
 
 # modal split according to SrV 2018 (shared-svn/projects/matsim-berlin/data/SrV)
 # Also see https://www.berlin.de/sen/uvk/presse/pressemitteilungen/2020/pressemitteilung.906382.php
-# The calibration only considers persons living in Berlin
+# The calibration only considers persons living in Berlin.
+# Without the survey days that activity-sampling --max-trip-dist 150 gives a stay-home plan (extract_ref_data.py,
+# MAX_TRIP_DIST). The raw survey data wasn't at hand, so these are the full-survey shares (walk 0.296769, bike 0.177878,
+# pt 0.265073, car 0.200673, ride 0.059607) shifted by what leaving those days out does to the weighted shares of the
+# pipeline's SrV tables (table-activities.csv, region_type 1): walk +0.077, bike +0.112, pt -0.142, car -0.016,
+# ride -0.031 percentage points.
 target = {
-    "walk": 0.296769,
-    "bike": 0.177878,
-    "pt": 0.265073,
-    "car": 0.200673,
-    "ride": 0.059607
+    "walk": 0.297540,
+    "bike": 0.178996,
+    "pt": 0.263654,
+    "car": 0.200516,
+    "ride": 0.059294
 }
 
 
