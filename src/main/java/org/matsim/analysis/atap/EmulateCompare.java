@@ -34,7 +34,7 @@ import org.matsim.run.OpenBerlinScenario;
 import org.matsim.run.atap.MarginalTraffic;
 import org.matsim.run.atap.RealizedTransitTimetable;
 import picocli.CommandLine;
-import se.vti.emulation.EmulationEngine;
+import org.matsim.run.atap.patched.EmulationEngine;
 
 import java.io.BufferedWriter;
 import java.io.IOException;

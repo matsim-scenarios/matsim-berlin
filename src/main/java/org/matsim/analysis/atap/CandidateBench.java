@@ -31,7 +31,7 @@ import org.matsim.run.OpenBerlinScenario;
 import org.matsim.run.atap.AtapMode;
 import picocli.CommandLine;
 import se.vti.atap.matsim.ATAP;
-import se.vti.emulation.EmulationEngine;
+import org.matsim.run.atap.patched.EmulationEngine;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -109,6 +109,7 @@ public final class CandidateBench implements MATSimAppCommand {
 		// ATAP mode's emulation, without ATAP's replanning
 		ATAP atap = AtapMode.createAtap(config);
 		controler.addOverridingModule(atap.getModules()[1]); // the EmulationModule
+		controler.addOverridingModule(AtapMode.patchedEmulationModule());
 		controler.addOverridingModule(AtapMode.recordingModule());
 
 		// selected plans only, and the targets
