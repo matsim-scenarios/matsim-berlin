@@ -75,10 +75,10 @@ public class OpenBerlinScenario extends MATSimApplication {
 		description = "Clear stored routes and leg travel times for these modes in all input plans before initial routing.")
 	private Set<String> resetRoutes = new HashSet<>();
 
-	@CommandLine.Option(names = "--walk-bike-taste-range", split = ",", paramLabel = "MIN,MAX",
-		description = "Draw independent uniform walk/bike mode-constant offsets for person agents, e.g. --walk-bike-taste-range=-3,3. " +
+	@CommandLine.Option(names = "--bike-taste-range", split = ",", paramLabel = "MIN,MAX",
+		description = "Draw independent uniform bike mode-constant offsets for person agents, e.g. --bike-taste-range=-3,3. " +
 			"Draws are fixed by person ID and the config random seed; enables taste-variation scoring automatically.")
-	private double[] walkBikeTasteRange;
+	private double[] bikeTasteRange;
 
 	@CommandLine.Option(names = "--with-opening-times",
 		description = "Give the activity types their opening times. Off by default: the per-activity typical " +
@@ -175,7 +175,7 @@ public class OpenBerlinScenario extends MATSimApplication {
 
 	@Override
 	protected void prepareScenario(Scenario scenario) {
-		if (walkBikeTasteRange != null) prepareUniformWalkBikeTastes(scenario);
+		if (bikeTasteRange != null) prepareUniformBikeTastes(scenario);
 
 		if (!resetRoutes.isEmpty()) {
 			int reset = 0;
@@ -203,11 +203,11 @@ public class OpenBerlinScenario extends MATSimApplication {
 		scenario.addScenarioChecker( new Hbefa41ScenarioChecker());
 	}
 
-	private void prepareUniformWalkBikeTastes(Scenario scenario) {
-		if (walkBikeTasteRange.length != 2 || !Double.isFinite(walkBikeTasteRange[0])
-			|| !Double.isFinite(walkBikeTasteRange[1]) || walkBikeTasteRange[0] >= walkBikeTasteRange[1]
-			|| !Double.isFinite(walkBikeTasteRange[1] - walkBikeTasteRange[0]))
-			throw new IllegalArgumentException("--walk-bike-taste-range needs finite MIN,MAX with MIN < MAX.");
+	private void prepareUniformBikeTastes(Scenario scenario) {
+		if (bikeTasteRange.length != 2 || !Double.isFinite(bikeTasteRange[0])
+			|| !Double.isFinite(bikeTasteRange[1]) || bikeTasteRange[0] >= bikeTasteRange[1]
+			|| !Double.isFinite(bikeTasteRange[1] - bikeTasteRange[0]))
+			throw new IllegalArgumentException("--bike-taste-range needs finite MIN,MAX with MIN < MAX.");
 
 		var taste = scenario.getConfig().scoring().getScoringParametersOrDefault(SUBPOP_PERSON).getOCreateTasteVariationsParams();
 		var types = new HashSet<>(taste.getVariationsOf());
@@ -221,24 +221,26 @@ public class OpenBerlinScenario extends MATSimApplication {
 		// Match PseudoRandomScorer's global-seed initialization and generator warm-up.
 		var globalRandom = new SplittableRandom(scenario.getConfig().global().getRandomSeed());
 		for (int i = 0; i < TASTE_WARMUP_DRAWS; i++) globalRandom.nextDouble();
-		long globalSeed = globalRandom.nextLong();
+		long globalSeed = globalRandom.nextLong();;
 		for (var person : scenario.getPopulation().getPersons().values()) {
 			if (!SUBPOP_PERSON.equals(PopulationUtils.getSubpopulation(person))) continue;
 			var variations = PersonUtils.getModeTasteVariations(person);
 			if (variations == null) variations = new HashMap<>();
-			for (String mode : List.of(TransportMode.bike, TransportMode.walk)) {
+			//restet the current taste variations
+			variations.clear();
+			for (String mode : List.of(TransportMode.bike)) {
 				// Frozen person/mode preference: unlike a trip error, this must not depend on origin or plan.
 				long personModeSeed = ((long) person.getId().toString().hashCode() << 32) | (mode.hashCode() & 0xFFFFFFFFL);
 				var random = new XoRoShiRo128PlusPlus(globalSeed, personModeSeed);
 				for (int i = 0; i < TASTE_WARMUP_DRAWS; i++) random.nextLong();
-				double offset = walkBikeTasteRange[0] + (walkBikeTasteRange[1] - walkBikeTasteRange[0]) * random.nextDouble();
+				double offset = bikeTasteRange[0] + (bikeTasteRange[1] - bikeTasteRange[0]) * random.nextDouble();
 				variations.computeIfAbsent(mode, ignored -> new EnumMap<>(ModeUtilityParameters.Type.class))
 					.put(ModeUtilityParameters.Type.constant, offset);
 			}
 			PersonUtils.setModeTasteVariations(person, variations);
 			drawn++;
 		}
-		log.info("Assigned uniform walk/bike constant offsets in [{}, {}) to {} person agents", walkBikeTasteRange[0], walkBikeTasteRange[1], drawn);
+		log.info("Assigned uniform walk/bike constant offsets in [{}, {}) to {} person agents", bikeTasteRange[0], bikeTasteRange[1], drawn);
 	}
 
 
