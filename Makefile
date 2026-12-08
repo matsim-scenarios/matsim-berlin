@@ -4,8 +4,7 @@
 ###################################
 JAR := matsim-berlin-*.jar
 ## The version this pipeline produces, named as the release candidate it builds. Its run config is generated
-## from input/run-config-template.xml; input/v7.2-pre-2.1/ holds the last hand-made configs. Bumping this
-## renames every artifact in $(OUTPUT).
+## from input/run-config-template.xml. Bumping this renames every artifact in $(OUTPUT).
 VERSION := v7.2-pre-3
 
 ## Sample size of the scenario to build, in percent. Override per invocation, e.g.
@@ -59,8 +58,9 @@ SVN_PATH := ..
 OUTPUT := output
 ## we use a tmp-dir because on the cluster the default-tmp-dir is to small
 TMP_DIR := ./tmp
-# Length of the simulation period as a multiple of 24h; must match OpenBerlinScenario.DEFAULT_SIMULATION_PERIOD_IN_DAYS
-# (1.125 = 27:00), since preprocessing and the scoring have to agree on where the day ends.
+# Length of the simulation period as a multiple of 24h (1.125 = 27:00). Goes into the preprocessing and, as
+# scenario.simulationPeriodInDays, into the configs made from the templates, since preprocessing and the scoring
+# have to agree on where the day ends.
 SIM_PERIOD_DAYS ?= 1.125
 # Standard deviations of the person specific deviation from the mode constants, i.e. the random alternative specific
 # constants of the estimated mixed logit model. The mean is the constant in the config, which the ASC calibration
@@ -535,7 +535,8 @@ $(VEHICLESFILE_OUT): $(VEHICLESFILE_IN) | setup
 	cp $(VEHICLESFILE_IN) $(VEHICLESFILE_OUT)
 
 $(BERLIN_CADYTS_OUTPUT): $(BERLIN_CADYTS_INPUT) $(NETWORK_MATSIM_PT) $(VEHICLESFILE_OUT) | setup
-	cat input/cadyts-config-template.xml | sed -e "s/==VERSION==/$(VERSION)/g" -e "s/==SAMPLE==/$(PIPELINE_PCT)/g" > $(BERLIN_CADYTS_CONFIG)
+	cat input/cadyts-config-template.xml | sed -e "s/==VERSION==/$(VERSION)/g" -e "s/==SAMPLE==/$(PIPELINE_PCT)/g"\
+	 -e "s/==SIM_PERIOD_DAYS==/$(SIM_PERIOD_DAYS)/g" > $(BERLIN_CADYTS_CONFIG)
 	./src/main/sh/cadyts.sh $(BERLIN_CADYTS_CONFIG) $(VERSION) $(PIPELINE_PCT) $(CADYTS_SCALE_FACTOR)
 
 $(BERLIN_CADYTS_FINAL): $(BERLIN_CADYTS_OUTPUT) $(BERLIN_CADYTS_INPUT) | setup
@@ -638,6 +639,7 @@ $(BERLIN_ASC_CALIB_CONFIG): $(RUN_CONFIG_TEMPLATE) | setup
 	 -e "s/==SAMPLE==/$(SAMPLE_PCT)/g"\
 	 -e "s/==SAMPLE_SIZE==/$(SAMPLE_SIZE)/g"\
 	 -e "s/==COUNTS_SCALE==/$(COUNTS_SCALE)/g"\
+	 -e "s/==SIM_PERIOD_DAYS==/$(SIM_PERIOD_DAYS)/g"\
 	 -e "s|==AREA_SHP==|$(abspath $(AREA_SHP))|g"\
 	 $< > $@
 
@@ -661,7 +663,7 @@ $(BERLIN_ASC_CALIB_PARAMS): $(BERLIN_ASC_CALIB_CONFIG) $(BERLIN_PLANS_INITIAL) $
 	 --max-step $(ASC_CALIB_MAX_STEP)\
 	 $(if $(ASC_CALIB_INITIAL),--initial $(ASC_CALIB_INITIAL))\
 	 --jvm-args "-Xmx$(ASC_CALIB_XMX) -Xms$(ASC_CALIB_XMX) -XX:+AlwaysPreTouch -XX:+UseParallelGC $(DSIM_JVM_ARGS)"\
-	 --args "--iterations $(ASC_CALIB_ITERATIONS) --simulation-period-in-days $(SIM_PERIOD_DAYS)\
+	 --args "--iterations $(ASC_CALIB_ITERATIONS)\
 	 --config:controller.overwriteFiles=deleteDirectoryIfExists\
 	 --config:controller.compressionType=gzip\
 	 --config:simwrapper.exclude=NoiseDashboard,EmissionsDashboard"\

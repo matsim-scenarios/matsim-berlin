@@ -111,10 +111,6 @@ public class RunOpenBerlinCalibration extends MATSimApplication {
 		"Off by default, matching the scenario: the per-activity typical durations carry the schedule.")
 	private boolean withOpeningTimes = false;
 
-	@CommandLine.Option(names = "--simulation-period-in-days", description = "Length of the simulation period, as a " +
-		"multiple of 24h. Must match the scenario and the preprocessing.")
-	private double simulationPeriodInDays = OpenBerlinScenario.DEFAULT_SIMULATION_PERIOD_IN_DAYS;
-
 	/**
 	 * Round to two digits.
 	 */
@@ -161,8 +157,6 @@ public class RunOpenBerlinCalibration extends MATSimApplication {
 		config.scoring().setWriteExperiencedPlans(true);
 
 		Activities.addScoringParams(config, false, withOpeningTimes);
-
-		config.scenario().setSimulationPeriodInDays(simulationPeriodInDays);
 
 		config.replanningAnnealer().setActivateAnnealingModule(false);
 		config.replanning().setFractionOfIterationsToDisableInnovation(0.7);

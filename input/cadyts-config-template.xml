@@ -97,6 +97,13 @@
 		<param name="vspDefaultsCheckingLevel" value="abort"/>
 	</module>
 
+	<!-- The last activity of a plan that does not wrap around is scored up to simulationPeriodInDays * 24h,
+	     27:00 at 1.125. Filled in from SIM_PERIOD_DAYS in the Makefile, which reschedule-late-plans and
+	     encode-typical-duration get as well. -->
+	<module name="scenario">
+		<param name="simulationPeriodInDays" value="==SIM_PERIOD_DAYS=="/>
+	</module>
+
 	<module name="scoring">
 		<param name="fractionOfIterationsToStartScoreMSA" value="0.9"/>
 		<param name="writeExperiencedPlans" value="true"/>

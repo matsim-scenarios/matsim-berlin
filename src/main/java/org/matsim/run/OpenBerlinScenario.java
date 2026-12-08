@@ -44,23 +44,10 @@ public class OpenBerlinScenario extends MATSimApplication {
 
 	private static final Logger log = LogManager.getLogger(OpenBerlinScenario.VERSION);
 
-	/**
-	 * Default length of the simulation period, as a multiple of 24h. 1.125 (= 27:00) makes the non-wrap-around
-	 * overnight scoring clamp the last activity at 27:00 instead of 24:00.
-	 */
-	public static final double DEFAULT_SIMULATION_PERIOD_IN_DAYS = 1.125;
-
 	@CommandLine.Option(names = "--with-opening-times",
 		description = "Give the activity types their opening times. Off by default: the per-activity typical " +
 			"durations carry the schedule, so the opening times only distort it.")
 	private boolean withOpeningTimes = false;
-
-	@CommandLine.Option(names = "--simulation-period-in-days",
-		description = "Length of the simulation period, as a multiple of 24h. Moves the else-branch overnight " +
-			"scoring clamp: handleOvernightActivity scores the (non-wrap-around) last activity from its start to " +
-			"simulationPeriodInDays * 24h. Preprocessing (reschedule-late-plans, encode-typical-duration) must use " +
-			"the same value.")
-	private double simulationPeriodInDays = DEFAULT_SIMULATION_PERIOD_IN_DAYS;
 
 	// TODO this should go away and be part of matsim-libs
 	@CommandLine.Option(names = "--agent-wise-comparison-base",
@@ -89,9 +76,6 @@ public class OpenBerlinScenario extends MATSimApplication {
 //		score each activity against its own typical duration from the person's typicalDurations attribute; persons without
 //		one (other subpopulations, populations that encode the typical duration in the activity type) use the type's.
 		config.scoring().setTypicalDurationSource(ScoringConfigGroup.TypicalDurationSource.personAttribute);
-
-//		move the else-branch overnight scoring clamp away from 24:00; see --simulation-period-in-days.
-		config.scenario().setSimulationPeriodInDays(simulationPeriodInDays);
 
 		for (String subpopulation : List.of( SUBPOP_PERSON, SUBPOP_FREIGHT,  SUBPOP_GOODS, SUBPOP_COM_PERSON, SUBPOP_COM_PERSON_SERVICE )) {
     		// upstream german wide freight uses SUBPOP_FREIGHT but should use SUBPOP_LONG_DISTANCE_FREIGHT medium-term
