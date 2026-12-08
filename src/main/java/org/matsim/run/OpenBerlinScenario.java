@@ -98,6 +98,7 @@ public class OpenBerlinScenario extends MATSimApplication {
 			// upstream small scale commercial traffic uses SUBPOP_GOODS
 			config.replanning().addStrategySettings(
 				new StrategySettings()
+					.setStrategyName(DefaultPlanStrategiesModule.DefaultSelector.ChangeExpBeta)
 					.setWeight(1.0)
 					.setSubpopulation(subpopulation)
 			);
