@@ -42,7 +42,6 @@ public class OpenBerlinScenario extends MATSimApplication {
 	public static final String VERSION = "7.1";
 	public static final String CRS = "EPSG:25832";
 
-	private static final String AVERAGE = "average";
 	private static final Logger log = LogManager.getLogger(OpenBerlinScenario.VERSION);
 
 	/**
@@ -50,14 +49,6 @@ public class OpenBerlinScenario extends MATSimApplication {
 	 * overnight scoring clamp the last activity at 27:00 instead of 24:00.
 	 */
 	public static final double DEFAULT_SIMULATION_PERIOD_IN_DAYS = 1.125;
-
-	@CommandLine.Option(names = "--plan-selector",
-		description = "Plan selector to use.",
-		defaultValue = DefaultPlanStrategiesModule.DefaultSelector.ChangeExpBeta)
-	private String planSelector;
-	/// (The issue here is that CR has switched this to {@link DefaultSelector#BestScore}, since this is in some sense more consistent with frozen randomness.
-	/// It has the problem that plans, especially after innovation switchoff, are rarely selected for re-evaluation if they do not have the best score.
-	/// yy Unclear /// how we want to proceed here. kai, oct'26)
 
 	@CommandLine.Option(names = "--with-opening-times",
 		description = "Give the activity types their opening times. Off by default: the per-activity typical " +
@@ -74,9 +65,7 @@ public class OpenBerlinScenario extends MATSimApplication {
 	// TODO this should go away and be part of matsim-libs
 	@CommandLine.Option(names = "--agent-wise-comparison-base",
 		description = "Output directory of a base run. After the run, compare the scores of this run's agents against " +
-			"it, see AgentWiseComparison; results go to analysis/agent-wise-comparison. With --post-processing " +
-			"post_process_only, the existing output is compared without running.")
-	// yy what does "the existing output is compared without running" mean?  I do not understand.  compared with what?  not running what?  kai, oct'26
+			"it, see AgentWiseComparison; results go to analysis/agent-wise-comparison.")
 	private Path agentWiseComparisonBase;
 
 	public static void main(String[] args) {
@@ -104,14 +93,11 @@ public class OpenBerlinScenario extends MATSimApplication {
 //		move the else-branch overnight scoring clamp away from 24:00; see --simulation-period-in-days.
 		config.scenario().setSimulationPeriodInDays(simulationPeriodInDays);
 
-		// Required for all calibration strategies
-		//TODO use subpoulations default names --> habe ich gemacht. kai
 		for (String subpopulation : List.of( SUBPOP_PERSON, SUBPOP_FREIGHT,  SUBPOP_GOODS, SUBPOP_COM_PERSON, SUBPOP_COM_PERSON_SERVICE )) {
-			/// yy in the medium term, replace {@link SUBPOP_FREIGHT} by {@link SUBPOP_LONG_DISTANCE_FREIGHT}.
-
+    		// upstream german wide freight uses SUBPOP_FREIGHT but should use SUBPOP_LONG_DISTANCE_FREIGHT medium-term
+			// upstream small scale commercial traffic uses SUBPOP_GOODS
 			config.replanning().addStrategySettings(
 				new StrategySettings()
-					.setStrategyName(planSelector) // setting from cmd line param
 					.setWeight(1.0)
 					.setSubpopulation(subpopulation)
 			);
@@ -163,25 +149,26 @@ public class OpenBerlinScenario extends MATSimApplication {
 		scenario.addScenarioChecker( new Hbefa41ScenarioChecker());
 	}
 
-
 	@Override
 	protected void prepareControler(Controler controler) {
-
-		// This should probably go away, but since it is also used in RunOpenBerlinCalibration
-		// I'm not sure how to keep this consistent // DR20261016
-		//TODO inline this?
-		controler.addOverridingModule(new TravelTimeBinding());
-
-		// ANALYSIS BELOW
-		controler.addOverridingModule(new SimWrapperModule());
 		controler.addOverridingModule(new AbstractModule() {
 			@Override
 			public void install() {
+				addTravelTimeBinding(TransportMode.ride).to(carTravelTime());
+				addTravelDisutilityFactoryBinding(TransportMode.ride).to(carTravelDisutilityFactoryKey());
+
+				// this is not "freight" the subpopulation but "freight" the mode,
+				// which is used by the upstream germany-wide freight plans, so it has
+				// to be changed there if this is not desired.
+				// small scale commercial traffic uses "car" and "truck"
+				addTravelTimeBinding("freight").to(Key.get(TravelTime.class, Names.named(TransportMode.truck)));
+				addTravelDisutilityFactoryBinding("freight").to(Key.get(TravelDisutilityFactory.class, Names.named(TransportMode.truck)));
+
+				install(new SimWrapperModule());
 				BerlinDashboardProvider dashboardProvider = new BerlinDashboardProvider();
 				Multibinder.newSetBinder( binder(), DashboardProvider.class ).addBinding().toInstance( dashboardProvider );
 			}
 		});
-
 	}
 
 	@Override
@@ -197,11 +184,8 @@ public class OpenBerlinScenario extends MATSimApplication {
 	 * used instead of a setup of their own that has to be kept in agreement with it.
 	 */
 	public static Controler prepareControlerForAnalysis(Scenario scenario) {
-		// an output config read back by plain ConfigUtils.loadConfig has the groups prepareConfig adds as untyped
-		// groups, but the modules are bound against the typed ones
 		Config config = scenario.getConfig();
 		ConfigUtils.addOrGetModule(config, SimWrapperConfigGroup.class);
-		//ConfigUtils.addOrGetModule(config, BerlinScoringConfigGroup.class);
 		ConfigUtils.addOrGetModule(config, PlanInheritanceConfigGroup.class);
 		ConfigUtils.addOrGetModule(config, EmissionsConfigGroup.class);
 
@@ -211,42 +195,5 @@ public class OpenBerlinScenario extends MATSimApplication {
 
 		// yy the above has to to do with the question if the agentWiseComparison can be set up globally, or separately for
 		// every scenario.  For the main user (kn), a global setup would be __far__ easier.  Discussion exists elsewhere.
-	}
-
-	/**
-	 * Add travel time bindings for ride and freight modes, which are not actually network modes.
-	 */
-	@Deprecated
-	// yyyy my preference would be to do without this class, since it only contains two lines of material, and adds 20
-	// lines of syntactic sugar. kai, oct'26
-	public static final class TravelTimeBinding extends AbstractModule {
-
-		private final boolean carOnly;
-
-		@Deprecated
-		public TravelTimeBinding() {
-			this.carOnly = false;
-		}
-
-		@Deprecated //try to do without // The carOnly-stuff is needed for RunOpenBerlinCalibration // DR20261013
-		public TravelTimeBinding(boolean carOnly) {
-			this.carOnly = carOnly;
-		}
-
-		@Override
-		public void install() {
-			addTravelTimeBinding(TransportMode.ride).to(carTravelTime());
-			addTravelDisutilityFactoryBinding(TransportMode.ride).to(carTravelDisutilityFactoryKey());
-
-			if (!carOnly) {
-				//TODO take names from vsp contrib --> SubpopulationDefaultNames
-				//was soll diese Sonderbehandlung??
-				//in the below there is a confusion between mode and vehicle class
-				//the idea here is to differintiate up to 3.5 tonnes Pkw and larger then 3.5 tonnes
-				//rename "freight" to truck.
-				addTravelTimeBinding(SUBPOP_FREIGHT).to(Key.get(TravelTime.class, Names.named(TransportMode.truck)));
-				addTravelDisutilityFactoryBinding(SUBPOP_FREIGHT).to(Key.get(TravelDisutilityFactory.class, Names.named(TransportMode.truck)));
-			}
-		}
 	}
 }
