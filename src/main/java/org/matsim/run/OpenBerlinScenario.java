@@ -6,6 +6,7 @@ import com.google.inject.name.Names;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.matsim.analysis.AgentWiseComparison;
+import org.matsim.api.core.v01.Id;
 import org.matsim.api.core.v01.Scenario;
 import org.matsim.api.core.v01.TransportMode;
 import org.matsim.application.MATSimAppCommand;
@@ -26,6 +27,7 @@ import org.matsim.dashboard.BerlinDashboardProvider;
 import org.matsim.simwrapper.DashboardProvider;
 import org.matsim.simwrapper.SimWrapperConfigGroup;
 import org.matsim.simwrapper.SimWrapperModule;
+import org.matsim.vehicles.VehicleType;
 import picocli.CommandLine;
 
 import java.nio.file.Path;
@@ -78,6 +80,10 @@ public class OpenBerlinScenario extends MATSimApplication {
 			"post_process_only, the existing output is compared without running.")
 	// yy what does "the existing output is compared without running" mean?  I do not understand.  compared with what?  not running what?  kai, oct'26
 	private Path agentWiseComparisonBase;
+
+	@CommandLine.Option(names = "--ride-pce0",
+		description = "set the pce for ride to zero")
+	private boolean ridePce0 = false;
 
 	public static void main(String[] args) {
 		MATSimApplication.execute(OpenBerlinScenario.class, args);
@@ -161,6 +167,14 @@ public class OpenBerlinScenario extends MATSimApplication {
 		// add hbefa link attributes. Shouldn't this go upstream?
 		OsmHbefaMapping.build().addHbefaMappings(scenario.getNetwork() );
 		scenario.addScenarioChecker( new Hbefa41ScenarioChecker());
+
+		if(this.ridePce0) {
+			VehicleType rideVehicle = scenario.getVehicles().getVehicleTypes().get(Id.createVehicleTypeId(TransportMode.ride));
+			if(rideVehicle != null) {
+				log.warn("setting ride-pce to 0");
+				rideVehicle.setPcuEquivalents(0);
+			}
+		}
 	}
 
 
