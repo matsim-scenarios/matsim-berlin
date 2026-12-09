@@ -50,6 +50,10 @@ public class OpenBerlinBikeNetworkScenario extends OpenBerlinScenario {
 	public static void configChangesForBikeNetworkScenario(Config config, BikeHandling bikeHandling, double bikeSpeedFactor) {
 		if (bikeHandling == BikeHandling.ROUTED_ON_NETWORK_NOT_IN_QSIM) {
 //			default
+			Set<String> analyzedModes = new HashSet<>(config.travelTimeCalculator().getAnalyzedModes());
+			analyzedModes.add(TransportMode.bike);
+			config.travelTimeCalculator().setAnalyzedModes(analyzedModes);
+
 		} else if (bikeHandling == BikeHandling.ROUTED_ON_NETWORK_IN_QSIM) {
 			QSimConfigGroup qSimConfigGroup = ConfigUtils.addOrGetModule(config, QSimConfigGroup.class);
 
