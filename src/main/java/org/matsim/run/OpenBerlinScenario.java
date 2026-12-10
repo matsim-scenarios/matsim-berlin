@@ -154,24 +154,20 @@ public class OpenBerlinScenario extends MATSimApplication {
 		// Set to abort when subpops are used in config
 		config.vspExperimental().setVspDefaultsCheckingLevel(VspExperimentalConfigGroup.VspDefaultsCheckingLevel.warn);
 
-		// a pce for ride only has an effect if ride is simulated on the network; otherwise it is teleported
 		if (this.ridePce0) {
-			String mobsim = config.controller().getMobsim();
-			Set<String> networkModes = switch (mobsim) {
-				case "dsim" -> new HashSet<>(config.dsim().getNetworkModes());
-				case "qsim" -> new HashSet<>(config.qsim().getMainModes());
-				default -> throw new RuntimeException("nothing setup for mobsim: " + mobsim);
-			};
+			// DSim takes the simulated modes from dsim.networkModes, but PopulationAgentSource only inserts
+			// vehicles for qsim.mainModes; both need ride
+			Set<String> mainModes = new HashSet<>(config.qsim().getMainModes());
+			mainModes.add(TransportMode.ride);
+			config.qsim().setMainModes(mainModes);
 
-			if (networkModes.add(TransportMode.ride)) {
-				log.warn("adding ride to dsim network modes: {}", networkModes);
+			if (ControllerConfigGroup.MobsimType.dsim.name().equals(config.controller().getMobsim())) {
+				Set<String> networkModes = new HashSet<>(config.dsim().getNetworkModes());
+				networkModes.add(TransportMode.ride);
+				config.dsim().setNetworkModes(networkModes);
 			}
-			switch (mobsim) {
-				case "dsim" -> config.dsim().setNetworkModes(networkModes);
-				case "qsim" -> config.qsim().setMainModes(networkModes);
-				default -> throw new RuntimeException("nothing setup for mobsim: " + mobsim);
-			};
-
+			log.warn("ride simulated on the network: qsim.mainModes={}, dsim.networkModes={}",
+				config.qsim().getMainModes(), config.dsim().getNetworkModes());
 		}
 
 		// add this here, otherwise the config-group can not materialize
