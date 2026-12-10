@@ -95,7 +95,7 @@
 			<!-- final annealing value. When the annealing function reaches this value, further results remain constant. -->
 			<param name="endValue" value="0.01" />
 			<!-- this parameter enters the exponential and sigmoid formulas. May be an iteration or a share, i.e. 0.5 for halfLife at 50% of iterations. -->
-			<param name="halfLife" value="0.5" />
+			<param name="halfLife" value="0.45" />
 			<!-- see comment of parameter annealType. -->
 			<param name="shapeFactor" value="0.01" />
 			<!-- start value for annealing. -->
