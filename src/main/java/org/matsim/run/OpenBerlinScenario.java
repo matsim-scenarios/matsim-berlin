@@ -13,6 +13,7 @@ import org.matsim.api.core.v01.population.Leg;
 import org.matsim.application.MATSimAppCommand;
 import org.matsim.application.MATSimApplication;
 import org.matsim.application.analysis.population.VttsModule;
+import org.matsim.run.scoring.DistanceDependentVttsScoring;
 import org.matsim.contrib.emissions.OsmHbefaMapping;
 import org.matsim.contrib.emissions.scenarioCheckers.Hbefa41ScenarioChecker;
 import org.matsim.contrib.emissions.utils.EmissionsConfigGroup;
@@ -84,6 +85,9 @@ public class OpenBerlinScenario extends MATSimApplication {
 		description = "Give the activity types their opening times. Off by default: the per-activity typical " +
 			"durations carry the schedule, so the opening times only distort it.")
 	private boolean withOpeningTimes = false;
+
+	@CommandLine.Option(names = "--bvwp-vtts", description = "Use distance-dependent BVWP travel time values in scoring and the VTTS dashboard.")
+	private boolean bvwpVtts;
 
 	@CommandLine.Option(names = "--simulation-period-in-days",
 		description = "Length of the simulation period, as a multiple of 24h. Moves the else-branch overnight " +
@@ -263,6 +267,7 @@ public class OpenBerlinScenario extends MATSimApplication {
 		});
 
 		controler.addOverridingModule(new VttsModule());
+		if (bvwpVtts) controler.addOverridingModule(DistanceDependentVttsScoring.module());
 
 	}
 
