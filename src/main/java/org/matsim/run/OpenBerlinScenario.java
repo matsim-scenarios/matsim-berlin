@@ -24,6 +24,7 @@ import org.matsim.core.replanning.strategies.DefaultPlanStrategiesModule;
 import org.matsim.core.router.costcalculators.TravelDisutilityFactory;
 import org.matsim.core.router.util.TravelTime;
 import org.matsim.dashboard.BerlinDashboardProvider;
+import org.matsim.dsim.DSimConfigGroup;
 import org.matsim.simwrapper.DashboardProvider;
 import org.matsim.simwrapper.SimWrapperConfigGroup;
 import org.matsim.simwrapper.SimWrapperModule;
@@ -31,7 +32,9 @@ import org.matsim.vehicles.VehicleType;
 import picocli.CommandLine;
 
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.matsim.contrib.common.conventions.vsp.SubpopulationDefaultNames.*;
 import static org.matsim.core.config.groups.ReplanningConfigGroup.StrategySettings;
@@ -150,6 +153,26 @@ public class OpenBerlinScenario extends MATSimApplication {
 
 		// Set to abort when subpops are used in config
 		config.vspExperimental().setVspDefaultsCheckingLevel(VspExperimentalConfigGroup.VspDefaultsCheckingLevel.warn);
+
+		// a pce for ride only has an effect if ride is simulated on the network; otherwise it is teleported
+		if (this.ridePce0) {
+			String mobsim = config.controller().getMobsim();
+			Set<String> networkModes = switch (mobsim) {
+				case "dsim" -> new HashSet<>(config.dsim().getNetworkModes());
+				case "qsim" -> new HashSet<>(config.qsim().getMainModes());
+				default -> throw new RuntimeException("nothing setup for mobsim: " + mobsim);
+			};
+
+			if (networkModes.add(TransportMode.ride)) {
+				log.warn("adding ride to dsim network modes: {}", networkModes);
+			}
+			switch (mobsim) {
+				case "dsim" -> config.dsim().setNetworkModes(networkModes);
+				case "qsim" -> config.qsim().setMainModes(networkModes);
+				default -> throw new RuntimeException("nothing setup for mobsim: " + mobsim);
+			};
+
+		}
 
 		// add this here, otherwise the config-group can not materialize
 		ConfigUtils.addOrGetModule(config, EmissionsConfigGroup.class);
