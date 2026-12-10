@@ -56,6 +56,7 @@ public class OpenBerlinScenario extends MATSimApplication {
 
 	private static final String AVERAGE = "average";
 	private static final int TASTE_WARMUP_DRAWS = 100;
+	private static final double RIDE_DRIVER_ALPHA = 1.0;
 	private static final Logger log = LogManager.getLogger(OpenBerlinScenario.VERSION);
 
 	/**
@@ -165,7 +166,7 @@ public class OpenBerlinScenario extends MATSimApplication {
 		);
 
 		// Overwrite ride scoring params with values derived from the v6.4 car parameters.
-		RideScoringParamsFromCarParams.setRideScoringParamsBasedOnCarParams(config.scoring(), 1.0);
+		RideScoringParamsFromCarParams.setRideScoringParamsBasedOnCarParams(config.scoring(), RIDE_DRIVER_ALPHA);
 
 		// Set to abort when subpops are used in config
 		config.vspExperimental().setVspDefaultsCheckingLevel(VspExperimentalConfigGroup.VspDefaultsCheckingLevel.warn);
@@ -267,7 +268,7 @@ public class OpenBerlinScenario extends MATSimApplication {
 		});
 
 		controler.addOverridingModule(new VttsModule());
-		if (bvwpVtts) controler.addOverridingModule(DistanceDependentVttsScoring.module());
+		if (bvwpVtts) controler.addOverridingModule(DistanceDependentVttsScoring.module(RIDE_DRIVER_ALPHA));
 
 	}
 
