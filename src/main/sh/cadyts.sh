@@ -7,7 +7,8 @@ SCRIPT_DIR=$(dirname "$(readlink -f "$0")")
 . ${SCRIPT_DIR}/functions.sh
 
 jar="matsim-berlin-*.jar"
-MEMORY="${MAKE_XMX:-60G}"
+## heap of the run; the Makefile sets it per sample size, see CADYTS_XMX there
+MEMORY="${CADYTS_XMX:-60G}"
 CONFIG=$1
 VERSION=$2
 ## sample token, e.g. 25pct / 10pct / 3pct / 1pct. Must be one of the samples declared in

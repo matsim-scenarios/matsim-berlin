@@ -74,6 +74,14 @@ MODE_CONSTANT_SIGMAS ?= car=1.506777,bike=0.879757,pt=1.737971,ride=2.861008
 # as qsim at 3.2 (10.0 % stuck), and nobody is stuck from iteration 10 on; at 1.0 the run is still jammed in
 # iteration 50, at 2.0 it starts with half the congestion (5.4 % stuck).
 CADYTS_SCALE_FACTOR ?= 1.5
+# Heap (-Xmx and -Xms) of the cadyts run, per sample size. The cadyts run is built at PIPELINE_SAMPLE, so that
+# selects the value. Only the 1 % value is backed by a measurement: 20G ran through 50 iterations (qsim), with
+# 5-6G in use at the lows; the others are extrapolated from it. Override with CADYTS_XMX=...
+CADYTS_XMX_1 := 10G
+CADYTS_XMX_3 := 15G
+CADYTS_XMX_10 := 60G
+CADYTS_XMX_25 := 120G
+CADYTS_XMX ?= $(CADYTS_XMX_$(PIPELINE_SAMPLE))
 # The runs simulate with dsim (see the config templates), which needs this JVM option, see the README
 DSIM_JVM_ARGS := --add-exports java.base/jdk.internal.misc=ALL-UNNAMED
 # Scenario creation tool
@@ -536,7 +544,7 @@ $(VEHICLESFILE_OUT): $(VEHICLESFILE_IN) | setup
 
 $(BERLIN_CADYTS_OUTPUT): $(BERLIN_CADYTS_INPUT) $(NETWORK_MATSIM_PT) $(VEHICLESFILE_OUT) | setup
 	cat input/cadyts-config-template.xml | sed -e "s/==VERSION==/$(VERSION)/g" -e "s/==SAMPLE==/$(PIPELINE_PCT)/g" > $(BERLIN_CADYTS_CONFIG)
-	./src/main/sh/cadyts.sh $(BERLIN_CADYTS_CONFIG) $(VERSION) $(PIPELINE_PCT) $(CADYTS_SCALE_FACTOR)
+	CADYTS_XMX=$(CADYTS_XMX) ./src/main/sh/cadyts.sh $(BERLIN_CADYTS_CONFIG) $(VERSION) $(PIPELINE_PCT) $(CADYTS_SCALE_FACTOR)
 
 $(BERLIN_CADYTS_FINAL): $(BERLIN_CADYTS_OUTPUT) $(BERLIN_CADYTS_INPUT) | setup
 	$(JAVA_APP) prepare extract-plans-idx\
