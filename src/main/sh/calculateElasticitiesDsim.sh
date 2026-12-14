@@ -118,6 +118,7 @@ if (( task > 0 )); then
     name+="_pt-${pt_factor}"
 fi
 args=(run --config "$config" --output "$output/$name" --runId "${name//./p}")
+args+=("$@")
 if [[ -n "$overrides" ]]; then
     while IFS= read -r option; do args+=("$option"); done <<< "$overrides"
 fi

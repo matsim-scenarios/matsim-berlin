@@ -87,7 +87,7 @@ public class OpenBerlinScenario extends MATSimApplication {
 			"durations carry the schedule, so the opening times only distort it.")
 	private boolean withOpeningTimes = false;
 
-	@CommandLine.Option(names = "--bvwp-vtts", description = "Use distance-dependent BVWP travel time values in scoring and the VTTS dashboard.")
+	@CommandLine.Option(names = "--bvwp-vtts", description = "Use BVWP distance-dependent VTTS and 4.27 utils/h for performing.")
 	private boolean bvwpVtts;
 
 	@CommandLine.Option(names = "--simulation-period-in-days",
@@ -165,7 +165,9 @@ public class OpenBerlinScenario extends MATSimApplication {
 				.setSubpopulation(SUBPOP_PERSON)
 		);
 
-		// Overwrite ride scoring params with values derived from the v6.4 car parameters.
+		if (bvwpVtts) DistanceDependentVttsScoring.configurePerforming(config.scoring());
+
+		// Derive ride scoring after setting the performing coefficient used for the driver's time.
 		RideScoringParamsFromCarParams.setRideScoringParamsBasedOnCarParams(config.scoring(), RIDE_DRIVER_ALPHA);
 
 		// Set to abort when subpops are used in config

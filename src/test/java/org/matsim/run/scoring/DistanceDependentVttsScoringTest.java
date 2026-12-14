@@ -34,6 +34,10 @@ class DistanceDependentVttsScoringTest {
 
 	private static final double RIDE_DRIVER_ALPHA = 1.5;
 
+	private enum Scoring {
+		BERLIN, BVWP_PERFORMING_ONLY, BVWP
+	}
+
 	@Test
 	void interpolatesBetweenUpperClassBounds() {
 		assertEquals(4.27, BvwpVtts.eurosPerHour(0), 1e-10);
@@ -50,17 +54,21 @@ class DistanceDependentVttsScoringTest {
 	@Test
 	void correctsEveryLegUsingTheTripBeeline(@TempDir Path output) {
 		for (String mobsim : List.of("qsim", "dsim")) {
-			var berlin = run(output, mobsim, false);
-			var bvwp = run(output, mobsim, true);
+			var berlin = run(output, mobsim, Scoring.BERLIN);
+			// Hold performing utility constant to isolate the leg correction from the activity-score change.
+			var performingOnly = run(output, mobsim, Scoring.BVWP_PERFORMING_ONLY);
+			var bvwp = run(output, mobsim, Scoring.BVWP);
 
-			// The driver penalty cancels between runs, even with a non-default alpha.
-			checkDelta(mobsim, berlin, bvwp, "short", Map.of("car", 6 - 4.27));
-			checkDelta(mobsim, berlin, bvwp, "boundary", Map.of("car", 6 - 4.27));
-			checkDelta(mobsim, berlin, bvwp, "mixed", Map.of("walk", 6 - 4.275, "ride", 6 - 4.275));
+			for (var person : berlin.keySet()) {
+				assertEquals(berlin.get(person).muse * 4.27 / 6, bvwp.get(person).muse, 1e-8);
+			}
+			checkDelta(mobsim, performingOnly, bvwp, "short", Map.of("car", 0.0));
+			checkDelta(mobsim, performingOnly, bvwp, "boundary", Map.of("car", 0.0));
+			checkDelta(mobsim, performingOnly, bvwp, "mixed", Map.of("walk", -0.005, "ride", -0.005));
 		}
 	}
 
-	private record Result(double score, Map<String, Double> seconds) {}
+	private record Result(double score, double muse, Map<String, Double> seconds) {}
 
 	private static void checkDelta(String mobsim, Map<String, Result> off, Map<String, Result> on,
 			String person, Map<String, Double> correctionPerHour) {
@@ -74,14 +82,15 @@ class DistanceDependentVttsScoringTest {
 			expected += correctionPerHour.get(entry.getKey()) * entry.getValue() / 3600;
 		}
 		double actual = corrected.score - baseline.score;
-		System.out.printf("%s %s  Berlin %.9f  BVWP %.9f  delta %+.9f%n", mobsim, person, baseline.score, corrected.score, actual);
+		System.out.printf("%s %s  Performing only %.9f  BVWP %.9f  delta %+.9f%n",
+			mobsim, person, baseline.score, corrected.score, actual);
 		assertEquals(expected, actual, 1e-10, mobsim + " " + person);
 	}
 
-	private static Map<String, Result> run(Path output, String mobsim, boolean enabled) {
+	private static Map<String, Result> run(Path output, String mobsim, Scoring scoring) {
 		var config = ConfigUtils.createConfig();
 		config.controller().setMobsim(mobsim);
-		config.controller().setOutputDirectory(output.resolve(mobsim + (enabled ? "-bvwp" : "-berlin")).toString());
+		config.controller().setOutputDirectory(output.resolve(mobsim + "-" + scoring).toString());
 		config.controller().setLastIteration(0);
 		config.controller().setDumpDataAtEnd(false); // DSim does not write the partial scores file MATSim tries to copy.
 		// Keep the prescribed car routes without adding access and egress walks.
@@ -96,6 +105,8 @@ class DistanceDependentVttsScoringTest {
 		Activities.addScoringParams(config, false, false);
 		config.scoring().setTypicalDurationSource(ScoringConfigGroup.TypicalDurationSource.personAttribute);
 		config.scenario().setSimulationPeriodInDays(OpenBerlinScenario.DEFAULT_SIMULATION_PERIOD_IN_DAYS);
+		if (scoring != Scoring.BERLIN) DistanceDependentVttsScoring.configurePerforming(config.scoring());
+		assertEquals(scoring == Scoring.BERLIN ? 6.0 : 4.27, config.scoring().getDefaultPerforming_utils_hr(), 1e-10);
 		RideScoringParamsFromCarParams.setRideScoringParamsBasedOnCarParams(config.scoring(), RIDE_DRIVER_ALPHA);
 
 		var scenario = ScenarioUtils.createScenario(config);
@@ -116,7 +127,7 @@ class DistanceDependentVttsScoringTest {
 
 		var controler = new Controler(scenario);
 		controler.addOverridingModule(new VttsModule());
-		if (enabled) {
+		if (scoring == Scoring.BVWP) {
 			controler.addOverridingModule(DistanceDependentVttsScoring.module(RIDE_DRIVER_ALPHA));
 		}
 		controler.run();
@@ -127,20 +138,21 @@ class DistanceDependentVttsScoringTest {
 			var plan = experienced.get(person.getId());
 			var destination = TripStructureUtils.getTrips(plan).getFirst().getDestinationActivity();
 			String id = person.getId().toString();
-			double expectedCoefficient = enabled ? switch (id) {
-				case "short", "boundary" -> 1.73;
-				case "mixed" -> 1.725 - 9; // 1.5 additional driver hours at −6 utils/h.
-				default -> throw new AssertionError(id);
-			} : (id.equals("mixed") ? -9 : 0);
+			double expectedCoefficient = id.equals("mixed") ? switch (scoring) {
+				case BERLIN -> -9.0;
+				case BVWP_PERFORMING_ONLY -> -6.405; // 1.5 additional driver hours at −4.27 utils/h.
+				case BVWP -> -6.41; // Driver time plus the passenger's 4.27 - 4.275.
+			} : 0.0;
 			assertEquals(expectedCoefficient, VttsAttributes.getDouble(destination, VttsAttributes.TRAVEL_UTILITY), 1e-10);
 			double money = Math.pow(2000.0 / PersonUtils.getIncome(person), 0.6);
-			assertEquals((VttsAttributes.getMuse(destination) - expectedCoefficient) / money,
+			double muse = VttsAttributes.getMuse(destination);
+			assertEquals((muse - expectedCoefficient) / money,
 				VttsAttributes.getDouble(destination, VttsAttributes.VTTS), 1e-10);
 			var seconds = new HashMap<String, Double>();
 			for (Leg leg : TripStructureUtils.getLegs(plan)) {
 				seconds.merge(leg.getMode(), leg.getTravelTime().seconds(), Double::sum);
 			}
-			results.put(person.getId().toString(), new Result(person.getSelectedPlan().getScore(), seconds));
+			results.put(id, new Result(person.getSelectedPlan().getScore(), muse, seconds));
 		}
 		return results;
 	}
