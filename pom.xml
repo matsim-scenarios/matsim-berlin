@@ -6,10 +6,11 @@
 		<artifactId>matsim-all</artifactId>
 
 		<!-- PR-labelled release -->
-<!--		<version>2027.0-2026w16</version>-->
+		<!-- <version>2027.0-2026w16</version> -->
 
-		<!-- snapshot == not recommended: rather use PR-labelled release!-->
-				<version>2027.0-SNAPSHOT</version>
+		<!-- snapshot == not recommended: rather use PR-labelled release!
+		Needed until the person-based accessibility changes are in a matsim release. -->
+		<version>2027.0-SNAPSHOT</version>
 	</parent>
 
 	<modelVersion>4.0.0</modelVersion>
@@ -27,6 +28,7 @@
 
 		<main.class>org.matsim.run.RunOpenBerlinScenario</main.class>
 
+		<!-- matsim 2027.0 is built for Java 25 -->
 		<maven.compiler.release>25</maven.compiler.release>
 	</properties>
 

@@ -26,6 +26,7 @@ import org.matsim.core.router.util.TravelTime;
 import org.matsim.core.scoring.functions.ScoringParametersForPerson;
 import org.matsim.run.scoring.AdvancedScoringConfigGroup;
 import org.matsim.run.scoring.AdvancedScoringModule;
+import org.matsim.run.scoring.IndividualPersonScoringParameters;
 import org.matsim.simwrapper.SimWrapperConfigGroup;
 import org.matsim.simwrapper.SimWrapperModule;
 import picocli.CommandLine;
@@ -172,6 +173,18 @@ public class OpenBerlinScenario extends MATSimApplication {
 			});
 		}
 		controler.addOverridingModule(new PersonMoneyEventsAnalysisModule());
+	}
+
+	/**
+	 * The scoring parameters per person that {@link #prepareControler(Controler)} uses: {@link IndividualPersonScoringParameters} of
+	 * {@link AdvancedScoringModule} if the config has the advancedScoring module, otherwise the income-dependent marginal utility of money.
+	 * Also used to compute accessibilities with the same parameters as the simulation (see {@link RunPersonBasedAccBerlin}).
+	 */
+	public static Class<? extends ScoringParametersForPerson> getScoringParametersForPersonClass(Config config) {
+		if (ConfigUtils.hasModule(config, AdvancedScoringConfigGroup.class)) {
+			return IndividualPersonScoringParameters.class;
+		}
+		return IncomeDependentUtilityOfMoneyPersonScoringParameters.class;
 	}
 
 	/**

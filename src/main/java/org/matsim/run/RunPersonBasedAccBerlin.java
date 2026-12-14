@@ -25,8 +25,6 @@ import org.matsim.core.config.Config;
 import org.matsim.core.config.ConfigUtils;
 import org.matsim.core.config.groups.FacilitiesConfigGroup;
 import org.matsim.core.controler.OutputDirectoryHierarchy;
-import org.matsim.core.gbl.MatsimRandom;
-import org.matsim.core.population.PopulationUtils;
 import org.matsim.core.scenario.ScenarioUtils;
 import org.matsim.core.utils.collections.Tuple;
 import org.matsim.facilities.ActivityFacilities;
@@ -64,6 +62,10 @@ public class RunPersonBasedAccBerlin implements Callable<Integer> {
 
 	private static final String CRS = "EPSG:25832";
 
+	// person attributes with the home location, as the accessibility module expects them (fromPopulation)
+	private static final String HOME_X = "home_x";
+	private static final String HOME_Y = "home_y";
+
 	private static final List<Modes4Accessibility> ANALYSIS_MODES = List.of(
 		Modes4Accessibility.car,
 		Modes4Accessibility.pt,
@@ -75,11 +77,6 @@ public class RunPersonBasedAccBerlin implements Callable<Integer> {
 	private Scenario scenario;
 
 	private static final Logger LOG = LogManager.getLogger(RunPersonBasedAccBerlin.class);
-
-//	Daily monetary constants as in the Berlin v6.4 scoring config (modeParams car/pt) [money/day].
-//	Only used if --daily-monetary-constant is set; change the values here, not on the command line.
-	private static final double CAR_DAILY_MONETARY_CONSTANT = -5.0;
-	private static final double PT_DAILY_MONETARY_CONSTANT = -3.0;
 
 	private static final List<String> FACILITY_ACTIVITY_TYPES = List.of(
 		// "dining",
@@ -160,6 +157,8 @@ public class RunPersonBasedAccBerlin implements Callable<Integer> {
 
 	private String transitScheduleFile;
 
+	private String configFile;
+
 	private String eventsFile;
 
 	@Option(names = "--plankrankenhaeuser-xml", description = "Override plankrankenhaeuser.xml.")
@@ -174,7 +173,8 @@ public class RunPersonBasedAccBerlin implements Callable<Integer> {
 	@Option(names = "--sample", defaultValue = "1.0", description = "Fraction of loaded persons to keep, in (0, 1].")
 	private double sample;
 
-	@Option(names = "--daily-monetary-constant", description = "Include the daily monetary constant in car and PT costs.")
+	@Option(names = "--daily-monetary-constant",
+		description = "Add each mode's dailyMonetaryConstant (from the run's scoring config) to the utility of every trip.")
 	private boolean includeDailyMonetaryConstant;
 
 	@Spec
@@ -236,6 +236,8 @@ public class RunPersonBasedAccBerlin implements Callable<Integer> {
 
 		AccessibilityFromEvents.Builder builder = new AccessibilityFromEvents.Builder(
 			scenario, eventsFile, List.of(activityType));
+		// the same scoring parameters per person as in the simulation (e.g. income-dependent marginal utility of money)
+		builder.setScoringParametersForPerson(OpenBerlinScenario.getScoringParametersForPersonClass(scenario.getConfig()));
 
 		PersonBasedResultsComparator dataListener = new PersonBasedResultsComparator();
 		builder.addDataListener(dataListener);
@@ -266,6 +268,7 @@ public class RunPersonBasedAccBerlin implements Callable<Integer> {
 		networkFile = matsimFile(scenarioDir, prefix + "output_network.xml");
 		plansFile = matsimFile(scenarioDir, prefix + "output_plans.xml");
 		transitScheduleFile = matsimFile(scenarioDir, prefix + "output_transitSchedule.xml");
+		configFile = matsimFile(scenarioDir, prefix + "output_config.xml");
 		if (opportunity == OpportunityType.facilities) {
 			facilitiesFile = matsimFile(scenarioDir, prefix + "output_facilities.xml");
 		}
@@ -323,8 +326,11 @@ public class RunPersonBasedAccBerlin implements Callable<Integer> {
 	}
 
 	private void loadFiles(List<String> activityTypes) {
-//		== Create config ==
-		final Config config = ConfigUtils.createConfig();
+//		== Config of the simulation run ==
+//		The run's output config provides the scoring parameters (mode constants, marginal utilities, monetary
+//		distance rates, daily monetary constants, marginal utility of money) and the routing settings of the
+//		simulation. The input files are replaced by the run's output files below.
+		final Config config = ConfigUtils.loadConfig(configFile);
 
 //		== Adjust config ==
 		config.controller().setLastIteration(0);
@@ -333,18 +339,12 @@ public class RunPersonBasedAccBerlin implements Callable<Integer> {
 		config.global().setCoordinateSystem(CRS);
 		config.routing().setRoutingRandomness(0.);
 
-		// add monetary distance rate for car (Berlin v6.4 scoring config, modeParams car)
-		config.scoring().getModes().get(TransportMode.car).setMonetaryDistanceRate(-1.49E-4);
-
-		// daily monetary constants (fixed monetary costs per day); only used by the car and pt
-		// calculators if includeDailyMonetaryConstant is switched on (--daily-monetary-constant)
-		config.scoring().getModes().get(TransportMode.car).setDailyMonetaryConstant(CAR_DAILY_MONETARY_CONSTANT);
-		config.scoring().getModes().get(TransportMode.pt).setDailyMonetaryConstant(PT_DAILY_MONETARY_CONSTANT);
-
-		// mode constants (ASC) as in the Berlin v6.4 scoring config (modeParams car/pt).
-		// Used by the car and pt calculators via AccessibilityUtils.getModeSpecificConstantForAccessibilities.
-		config.scoring().getModes().get(TransportMode.car).setConstant(-0.487593225702316);
-		config.scoring().getModes().get(TransportMode.pt).setConstant(0.43220302370275404);
+//		Load only what the accessibility computation needs.
+		config.vehicles().setVehiclesFile(null);
+		config.transit().setVehiclesFile(null);
+		config.households().setInputFile(null);
+		config.network().setChangeEventsInputFile(null);
+		config.network().setLaneDefinitionsFile(null);
 
 		config.network().setInputFile(networkFile);
 		if (opportunity == OpportunityType.facilities) {
@@ -361,17 +361,13 @@ public class RunPersonBasedAccBerlin implements Callable<Integer> {
 		acg.setPersonBased(PERSON_BASED);
 		acg.setIncludeDailyMonetaryConstant(includeDailyMonetaryConstant);
 		LOG.info("Daily monetary constant included: {} (car {}, pt {})", includeDailyMonetaryConstant,
-			CAR_DAILY_MONETARY_CONSTANT, PT_DAILY_MONETARY_CONSTANT);
+			config.scoring().getOrCreateDefaultModeParams(TransportMode.car).getDailyMonetaryConstant(),
+			config.scoring().getOrCreateDefaultModeParams(TransportMode.pt).getDailyMonetaryConstant());
 		acg.setAccessibilityMeasureType(measureType);
 		acg.setTimeOfDay(8 * 60 * 60.); // does it run until the end of scenario from start time?
 		acg.setTileSize_m(1000);
 		acg.setAreaOfAccessibilityComputation(
 			AccessibilityConfigGroup.AreaOfAccesssibilityComputation.fromPopulation);
-//		Skip the Voronoi measure-point geometries. They are only needed for additional facility
-//		data and Geoserver/QGIS output, neither of which is used here, and building them compares
-//		every person with every other person (hours for a 10% population). Results are unchanged.
-		acg.setMeasurePointGeometryProvision(
-			AccessibilityConfigGroup.MeasurePointGeometryProvision.fromShapeFile);
 
 //		== Mode selection ==
 		List<Modes4Accessibility> accModes = List.of(mode);
@@ -381,16 +377,6 @@ public class RunPersonBasedAccBerlin implements Callable<Integer> {
 
 //		== Load scenario ==
 		scenario = ScenarioUtils.loadScenario(config);
-
-//		== Optional downsampling of the population ==
-		int sampleSeed = 4711;
-		if (sample < 1.0) {
-//			sampleDown draws from MatsimRandom; resetting it makes the selection reproducible.
-			MatsimRandom.reset(sampleSeed);
-			PopulationUtils.sampleDown(scenario.getPopulation(), sample);
-			LOG.info("Downsampled population to {} (seed {}): {} persons",
-				sample, sampleSeed, scenario.getPopulation().getPersons().size());
-		}
 
 //		== Adding facilities ==
 		ActivityFacilities activityFacilities = scenario.getActivityFacilities();
@@ -416,19 +402,18 @@ public class RunPersonBasedAccBerlin implements Callable<Integer> {
 			}
 		}
 
-//		== Assigning home coords for each person ==
-		int[] kept = {0};
-		int[] skipped = {0};
-		scenario.getPopulation().getPersons().values().removeIf(person -> {
+//		== Home coordinates and optional sampling ==
+//		All persons stay in the population, so that the income-dependent scoring parameters use the same
+//		average income as the simulation. Only persons with home_x/home_y get an accessibility; the
+//		accessibility module skips the others (persons without a home, e.g. freight, and those not sampled).
+		Random sampleRandom = new Random(4711);
+		int kept = 0;
+		int withoutHome = 0;
+		int notSampled = 0;
+		for (Person person : scenario.getPopulation().getPersons().values()) {
 			Plan selectedPlan = person.getSelectedPlan();
-			if (selectedPlan == null) {
-				LOG.warn("Skipping {} (no plan)", person.getId());
-				skipped[0]++;
-				return true;
-			}
-
 			// Find first home activity in the plan
-			Activity home = selectedPlan.getPlanElements().stream()
+			Activity home = selectedPlan == null ? null : selectedPlan.getPlanElements().stream()
 				.filter(pe -> pe instanceof Activity)
 				.map(pe -> (Activity) pe)
 				.filter(activity -> activity.getType().startsWith("home"))
@@ -436,20 +421,22 @@ public class RunPersonBasedAccBerlin implements Callable<Integer> {
 				.orElse(null);
 
 			if (home == null || home.getCoord() == null) {
-				LOG.warn("Skipping {} (no home activity/coord)", person.getId());
-				skipped[0]++;
-				return true;
+				withoutHome++;
+				continue;
+			}
+			// one draw per person with a home, in population order: reproducible
+			if (sample < 1.0 && sampleRandom.nextDouble() >= sample) {
+				notSampled++;
+				continue;
 			}
 
 			// Store as attributes so AccessibilityModule can find them
-			person.getAttributes().putAttribute("homeX", home.getCoord().getX());
-			person.getAttributes().putAttribute("homeY", home.getCoord().getY());
-
-			kept[0]++;
-			return false;
-		});
-		LOG.info("Sanity check: {} persons kept with valid home coords, {} skipped", kept[0], skipped[0]);
-		LOG.info("Final population size after filtering: {}", scenario.getPopulation().getPersons().size());
+			person.getAttributes().putAttribute(HOME_X, home.getCoord().getX());
+			person.getAttributes().putAttribute(HOME_Y, home.getCoord().getY());
+			kept++;
+		}
+		LOG.info("{} persons with home coords get an accessibility; {} without home activity/coord and {} not in the "
+			+ "sample ({}) are skipped", kept, withoutHome, notSampled, sample);
 
 //		== Bounding box from persons home coords ==
 		double minX = Double.POSITIVE_INFINITY;
@@ -458,8 +445,8 @@ public class RunPersonBasedAccBerlin implements Callable<Integer> {
 		double maxY = Double.NEGATIVE_INFINITY;
 
 		for (Person person : scenario.getPopulation().getPersons().values()) {
-			Double x = (Double) person.getAttributes().getAttribute("homeX");
-			Double y = (Double) person.getAttributes().getAttribute("homeY");
+			Double x = (Double) person.getAttributes().getAttribute(HOME_X);
+			Double y = (Double) person.getAttributes().getAttribute(HOME_Y);
 			if (x != null && y != null) {
 				minX = Math.min(minX, x);
 				maxX = Math.max(maxX, x);
@@ -574,8 +561,8 @@ public class RunPersonBasedAccBerlin implements Callable<Integer> {
 				Object income = person.getAttributes().getAttribute("income");
 				Object carAvail = person.getAttributes().getAttribute("carAvail");
 				Object restricted = person.getAttributes().getAttribute("restricted_mobility");
-				Object homeX = person.getAttributes().getAttribute("homeX");
-				Object homeY = person.getAttributes().getAttribute("homeY");
+				Object homeX = person.getAttributes().getAttribute(HOME_X);
+				Object homeY = person.getAttributes().getAttribute(HOME_Y);
 
 				for (Map.Entry<String, Double> modeAcc : modeAccs.entrySet()) {
 					writer.write(person.getId() + ","
@@ -608,8 +595,8 @@ public class RunPersonBasedAccBerlin implements Callable<Integer> {
 
 			for (var entry : accessibilitiesMap.entrySet()) {
 				Person person = entry.getKey().getFirst();
-				Object homeX = person.getAttributes().getAttribute("homeX");
-				Object homeY = person.getAttributes().getAttribute("homeY");
+				Object homeX = person.getAttributes().getAttribute(HOME_X);
+				Object homeY = person.getAttributes().getAttribute(HOME_Y);
 
 				for (Map.Entry<String, Double> modeAcc : entry.getValue().entrySet()) {
 					writer.write(person.getId() + ","
