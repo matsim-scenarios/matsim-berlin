@@ -115,6 +115,10 @@
 			<param name="teleportedModeSpeed" value="1.23" />
 		</parameterset>
 	</module>
+	<module name="scenario" >
+		<!-- The last activity of a plan that does not wrap around is scored up to simulationPeriodInDays * 24h, 27:00 at 1.125. The population is preprocessed for the same value (SIM_PERIOD_DAYS in the Makefile). -->
+		<param name="simulationPeriodInDays" value="1.125" />
+	</module>
 	<module name="scoring" >
 		<!-- fraction of iterations at which MSA score averaging is started. The matsim theory department suggests to use this together with switching off choice set innovation (where a similar switch exists), but it has not been tested yet. -->
 		<param name="fractionOfIterationsToStartScoreMSA" value="0.9" />

@@ -124,8 +124,8 @@
 			<param name="shp" value="==AREA_SHP=="/>
 		</parameterset>
 	</module>
-	<!-- read only by the emissions dashboard after the run, which the ASC calibration skips; as in
-	     input/v7.2-pre-2.1. The HBEFA tables are encrypted, the dashboard needs MATSIM_DECRYPTION_PASSWORD. -->
+	<!-- read only by the emissions dashboard after the run, which the ASC calibration skips. The HBEFA
+	     tables are encrypted, the dashboard needs MATSIM_DECRYPTION_PASSWORD. -->
 	<module name="emissions">
 		<param name="averageFleetColdEmissionFactorsFile" value="https://svn.vsp.tu-berlin.de/repos/public-svn/3507bb3997e5657ab9da76dbedbb13c9b5991d3e/0e73947443d68f95202b71a156b337f7f71604ae/r9230ru2n209r30u2fn0c9rn20n2rujkhkjhoewt84202.enc"/>
 		<param name="averageFleetWarmEmissionFactorsFile" value="https://svn.vsp.tu-berlin.de/repos/public-svn/3507bb3997e5657ab9da76dbedbb13c9b5991d3e/0e73947443d68f95202b71a156b337f7f71604ae/7eff8f308633df1b8ac4d06d05180dd0c5fdf577.enc"/>
@@ -152,6 +152,13 @@
 		<param name="vspDefaultsCheckingLevel" value="abort"/>
 	</module>
 
+	<!-- The last activity of a plan that does not wrap around is scored up to simulationPeriodInDays * 24h,
+	     27:00 at 1.125. Filled in from SIM_PERIOD_DAYS in the Makefile, which reschedule-late-plans and
+	     encode-typical-duration get as well. -->
+	<module name="scenario">
+		<param name="simulationPeriodInDays" value="==SIM_PERIOD_DAYS=="/>
+	</module>
+
 	<module name="scoring">
 		<param name="fractionOfIterationsToStartScoreMSA" value="0.9"/>
 		<param name="writeExperiencedPlans" value="true"/>
@@ -159,8 +166,7 @@
 
 		<parameterset type="scoringParameters">
 
-			<!-- v6.4's scoring on the current code, as in input/v7.2-pre-2.1, which took it from
-			     OpenBerlinScenario.applyV64ScoringParameters (removed in fbf03ca2, PR #222). -->
+			<!-- v6.4's scoring, reimplemented on the current code. -->
 			<param name="marginalUtilityOfMoney" value="1"/>
 			<param name="performing" value="6"/>
 			<param name="utilityOfLineSwitch" value="-1"/>

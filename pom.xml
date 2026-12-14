@@ -386,7 +386,8 @@
 				<configuration>
 					<forkCount>1</forkCount>
 					<!-- avoid out of memory errors: -->
-					<argLine>@{argLine} -Xmx6500m -Djava.awt.headless=true -Dmatsim.preferLocalDtds=true</argLine>
+					<!-- dsim, the mobsim of the scenario configs, accesses an internal JDK API -->
+					<argLine>@{argLine} -Xmx6500m -Djava.awt.headless=true -Dmatsim.preferLocalDtds=true --add-exports java.base/jdk.internal.misc=ALL-UNNAMED</argLine>
 					<!--necessary in tu berlin gitlab. BUT not good in other places, so solve by command line switch only where needed.  kai, nov'18-->
 					<!--<useSystemClassLoader>false</useSystemClassLoader>-->
 				</configuration>
