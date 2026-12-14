@@ -6,10 +6,10 @@
 		<artifactId>matsim-all</artifactId>
 
 		<!-- PR-labelled release -->
-		<version>2027.0-2026w16</version>
+<!--		<version>2027.0-2026w16</version>-->
 
 		<!-- snapshot == not recommended: rather use PR-labelled release!-->
-		<!--		<version>2025.0-SNAPSHOT</version>-->
+				<version>2027.0-SNAPSHOT</version>
 	</parent>
 
 	<modelVersion>4.0.0</modelVersion>
@@ -27,7 +27,7 @@
 
 		<main.class>org.matsim.run.RunOpenBerlinScenario</main.class>
 
-		<maven.compiler.release>21</maven.compiler.release>
+		<maven.compiler.release>25</maven.compiler.release>
 	</properties>
 
 	<dependencies>
@@ -36,6 +36,12 @@
 		<dependency>
 			<groupId>org.matsim</groupId>
 			<artifactId>matsim</artifactId>
+			<version>${matsim.version}</version>
+		</dependency>
+
+		<dependency>
+			<groupId>org.matsim.contrib</groupId>
+			<artifactId>accessibility</artifactId>
 			<version>${matsim.version}</version>
 		</dependency>
 
