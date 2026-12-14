@@ -30,10 +30,10 @@ berlin_only <- TRUE
 base_dir     <- "~/public-svn/matsim/scenarios/countries/de/berlin/projects/autofrei/_dev/2026-11-25-citycenter"
 input_dir <- file.path(base_dir, "results", "20261125-152813-e9HAy5")
 
-# Berlin district shapefile and S-Bahn ring: static files kept in the repo,
+# Berlin district shapefile and S-Bahn ring: static files in the public svn,
 # independent of where the run folders are.
 shape_dir <- path.expand(
-  "~/git/matsim-libs/contribs/accessibility/src/main/R/THESIS/input/berlin_shapefiles"
+  "~/public-svn/matsim/scenarios/countries/de/berlin/projects/autofrei/input/berlin_shapefiles"
 )
 
 # Run folders from the cluster, one per scenario, as written by
@@ -1426,7 +1426,7 @@ message(
     paste0(" | Failed: ", paste(failed_opportunities, collapse = ", "))
 )
 
-source("~/git/matsim-libs/contribs/accessibility/src/main/R/accessibility_analysis/utils/person_map_utils.R")                      # all persons, pan/zoom in the Viewer
+source(file.path("src", "main", "R", "accessibility", "utils", "person_map_utils.R")) # relative to the matsim-berlin repository root (matsim-berlin.Rproj)                      # all persons, pan/zoom in the Viewer
 # view_persons(
 #   mm_persons |>
 #     filter(!is.na(homeX), !is.na(homeY)) |>

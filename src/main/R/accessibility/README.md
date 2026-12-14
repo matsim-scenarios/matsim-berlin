@@ -13,6 +13,18 @@ the change between them, by income group, district and inside vs outside the LEZ
 | `utils/person_map_utils.R` | Helper functions for person maps: interactive exploration (`view_persons()`), zoomed-in study-area maps, Berlin map with study areas outlined. For `shape_by = "economic_status"`, set `persons_attr_file` to the run's `output_persons.csv(.gz/.zst)` in your script first. |
 | `deprecated/` | Older scripts (monetary-cost and policy-run comparisons), not used for the paper. |
 
+## Inputs and working directory
+
+- The cluster results are launched with the scripts in
+  [`src/main/sh/accessibility/experiments/`](../../sh/accessibility/experiments/) and copied to
+  `~/public-svn/matsim/scenarios/countries/de/berlin/projects/autofrei/_dev/<experiment>/`.
+- The Berlin district shapefile (`Berlin_Bezirke.*`) and the S-Bahn ring
+  (`Berlin_sbahn_ring.geojson`) are read from
+  `~/public-svn/matsim/scenarios/countries/de/berlin/projects/autofrei/input/berlin_shapefiles/`
+  (`shape_dir`).
+- Run the scripts from the matsim-berlin repository root (the `matsim-berlin.Rproj` working
+  directory); `analysis.R` sources `src/main/R/accessibility/utils/person_map_utils.R` from there.
+
 ## Order of use
 
 1. **`analysis.R`** for the city center (and any other single POI you need).

@@ -37,9 +37,9 @@ opportunities <- c("hospital", "spa", "jobCenter")   # folders without results a
 
 output_root <- file.path(base_dir, "output", "policy-v6.3-vs-v6.4")
 
-# Berlin district shapefile and S-Bahn ring (kept in the repo)
+# Berlin district shapefile and S-Bahn ring (in the public svn)
 shape_dir <- path.expand(
-  "~/git/matsim-libs/contribs/accessibility/src/main/R/THESIS/input/Berlin shapefiles"
+  "~/public-svn/matsim/scenarios/countries/de/berlin/projects/autofrei/input/berlin_shapefiles"
 )
 
 beta <- 1
