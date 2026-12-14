@@ -87,7 +87,7 @@ public class OpenBerlinScenario extends MATSimApplication {
 			"durations carry the schedule, so the opening times only distort it.")
 	private boolean withOpeningTimes = false;
 
-	@CommandLine.Option(names = "--bvwp-vtts", description = "Use BVWP distance-dependent VTTS and 4.27 utils/h for performing.")
+	@CommandLine.Option(names = "--bvwp-vtts", description = "Use BVWP distance-dependent VTTS and the shortest band's value for performing.")
 	private boolean bvwpVtts;
 
 	@CommandLine.Option(names = "--simulation-period-in-days",

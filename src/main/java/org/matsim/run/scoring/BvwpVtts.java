@@ -1,12 +1,17 @@
 package org.matsim.run.scoring;
 
-/** BVWP 2015, FE 96.996/2011, Tabelle 19, p. 85, Alle Verkehrsmittel / Gesamt. */
+/**
+ * Passenger values of travel time savings from BVWP 2015, FE 96.996/2011, Table 19, p. 85.
+ * The "Alle Verkehrsmittel / Gesamt" row gives one set of values for all modes and purposes.
+ */
 final class BvwpVtts {
+	static final double SHORTEST_BAND_EUROS_PER_HOUR = 4.27;
+
 	private record Point(double km, double eurosPerHour) {}
 
-	// Place each bounded class value at its upper endpoint.
+	// Each point pairs a band's upper distance in km with its published value in EUR/hour.
 	private static final Point[] POINTS = {
-		new Point(10, 4.27),
+		new Point(10, SHORTEST_BAND_EUROS_PER_HOUR),
 		new Point(20, 4.77),
 		new Point(30, 6.73),
 		new Point(40, 7.88),
@@ -29,21 +34,24 @@ final class BvwpVtts {
 		new Point(500, 16.97)
 	};
 
+	/** Looks up VTTS in EUR/hour for a trip's beeline distance in metres. */
 	static double eurosPerHour(double metres) {
 		if (!Double.isFinite(metres) || metres < 0) {
 			throw new IllegalArgumentException("Invalid beeline distance in metres: " + metres);
 		}
 		double km = metres / 1000;
 		Point left = POINTS[0];
+		// The shortest band has a flat value through 10 km.
 		if (km <= left.km) return left.eurosPerHour;
 		for (int i = 1; i < POINTS.length; i++) {
 			Point right = POINTS[i];
 			if (km <= right.km) {
+				// Interpolate between adjacent band endpoints. At 15 km, the value is halfway from 4.27 to 4.77.
 				double fraction = (km - left.km) / (right.km - left.km);
 				return left.eurosPerHour + fraction * (right.eurosPerHour - left.eurosPerHour);
 			}
 			left = right;
 		}
-		return 17.92; // The open-ended >500 km class.
+		return 17.92; // Use the published value for the open-ended band above 500 km.
 	}
 }

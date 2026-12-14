@@ -39,6 +39,14 @@ class DistanceDependentVttsScoringTest {
 	}
 
 	@Test
+	void convertsShortestBandToPerformingUtility() {
+		var scoring = ConfigUtils.createConfig().scoring();
+		scoring.setDefaultMarginalUtilityOfMoney(2.0);
+		DistanceDependentVttsScoring.configurePerforming(scoring);
+		assertEquals(8.54, scoring.getDefaultPerforming_utils_hr(), 1e-10);
+	}
+
+	@Test
 	void interpolatesBetweenUpperClassBounds() {
 		assertEquals(4.27, BvwpVtts.eurosPerHour(0), 1e-10);
 		assertEquals(4.27, BvwpVtts.eurosPerHour(5000), 1e-10);

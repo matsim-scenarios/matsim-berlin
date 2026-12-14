@@ -42,9 +42,10 @@ public final class DistanceDependentVttsScoring implements SumScoringFunction.Tr
 		this.rideDriverTimeUtility = rideDriverTimeUtility;
 	}
 
-	/** Use the shortest Table 19 band as the performing coefficient in utils per hour. */
+	/** Convert the shortest Table 19 band from euros per hour to performing utility per hour. */
 	public static void configurePerforming(ScoringConfigGroup scoring) {
-		scoring.setDefaultPerforming_utils_hr(BvwpVtts.eurosPerHour(0));
+		double referenceBetaMoney = scoring.getDefaultMarginalUtilityOfMoney();
+		scoring.setDefaultPerforming_utils_hr(BvwpVtts.SHORTEST_BAND_EUROS_PER_HOUR * referenceBetaMoney);
 	}
 
 	/**
@@ -65,7 +66,7 @@ public final class DistanceDependentVttsScoring implements SumScoringFunction.Tr
 				double referenceBetaMoney = config.scoring().getDefaultMarginalUtilityOfMoney();
 				double driverTimeUtility = rideDriverTimeUtility(config, rideDriverAlpha);
 				return person -> {
-					// Keep the standard scorer and add one correction per person and plan.
+					// Add a scoring component that accumulates the travel-time adjustment for each leg.
 					var sum = (SumScoringFunction) delegate.createNewScoringFunction(person);
 					sum.addScoringFunction(new DistanceDependentVttsScoring(parameters.getScoringParameters(person), referenceBetaMoney,
 						driverTimeUtility));
@@ -165,7 +166,7 @@ public final class DistanceDependentVttsScoring implements SumScoringFunction.Tr
 		double metres = CoordUtils.calcEuclideanDistance(origin, destination);
 		// Equation (3): targetBetaTravel = betaPerforming - VTTS(beelineDistance) * referenceBetaMoney
 		// betaPerforming = parameters.marginalUtilityOfPerforming_s * 3600 (utils/hour)
-		// VTTS(beelineDistance) = BvwpVtts.eurosPerHour(metres) (EUR/hour)
+		// BVWP lookup: BvwpVtts.eurosPerHour(metres) maps the beeline distance to Table 19 VTTS (EUR/hour).
 		// referenceBetaMoney = referenceMoney (configured income-independent utils/EUR)
 		// In the Berlin BVWP run, 4.27 utils/hour of performing and 1 util/EUR give
 		// zero passenger travel utility per hour through 10 km: 4.27 - 4.27 * 1 = 0.
