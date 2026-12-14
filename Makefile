@@ -5,7 +5,7 @@
 JAR := matsim-berlin-*.jar
 ## The version this pipeline produces, named as the release candidate it builds. Its run config is generated
 ## from input/run-config-template.xml. Bumping this renames every artifact in $(OUTPUT).
-VERSION := v7.2-pre-3
+VERSION := v7.2-pre-4
 
 ## Sample size of the scenario to build, in percent. Override per invocation, e.g.
 ##   make prepare SAMPLE=10
