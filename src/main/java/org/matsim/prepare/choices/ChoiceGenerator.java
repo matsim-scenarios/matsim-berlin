@@ -1,6 +1,6 @@
 package org.matsim.prepare.choices;
 
-import org.matsim.api.core.v01.population	.Plan;
+import org.matsim.api.core.v01.population.Plan;
 import org.matsim.modechoice.PlanCandidate;
 import org.matsim.modechoice.PlanModel;
 
