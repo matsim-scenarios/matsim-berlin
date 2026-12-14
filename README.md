@@ -106,8 +106,10 @@ The remote URLs deliberately carry no user name, so each person configures their
 The files under `input/` are pinned imports of files on the VSP SVN servers (ca. 1.2 GB in total). Download them from there with:
 
 ```bash
-.venv/bin/dvc update -R input
+make input-data
 ```
+
+This runs `.venv/bin/dvc update -R input` and lists the pointer files that changed.
 
 Note that `dvc pull` does **not** fetch these: it only ever talks to the default remote, which is `cluster-home`. Use `dvc pull` to download a previously generated `output/` directory (ca. 2.7 GB) instead of building it yourself, and `dvc add output && dvc push` to share the result of your own `make` run.
 

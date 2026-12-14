@@ -5,7 +5,7 @@
 JAR := matsim-berlin-*.jar
 ## The version this pipeline produces, named as the release candidate it builds. Its run config is generated
 ## from input/run-config-template.xml. Bumping this renames every artifact in $(OUTPUT).
-VERSION := v7.2-pre-3
+VERSION := v7.2-pre-4
 
 ## Sample size of the scenario to build, in percent. Override per invocation, e.g.
 ##   make prepare SAMPLE=10
@@ -112,9 +112,10 @@ ASC_CALIB_XMX ?= 60G
 ## Learning rate of the constants, and the largest change of a constant from one trial to the next.
 ASC_CALIB_LR ?= 0.25
 ASC_CALIB_MAX_STEP ?= 0.4
-## Constants of the first trial: v6.4's of the sample, which were calibrated per sample (1 %: its published
-## run 013, 3 %: berlin-v6.4-3pct.params.yaml, 10 %: berlin-v6.4.config.xml). Empty: calibrate.py's default.
-ASC_CALIB_INITIAL_1 := car=0.38709756406728074,pt=-0.05667946733174506,bike=-1.1112247503331607,ride=-1.7467953196549324
+## Constants of the first trial, per sample. 1 %: the constants of the run with ride on the network (pce 0).
+## 3 % and 10 %: v6.4's, which were calibrated per sample (3 %: berlin-v6.4-3pct.params.yaml, 10 %:
+## berlin-v6.4.config.xml). Empty: calibrate.py's default.
+ASC_CALIB_INITIAL_1 := car=0.3173973927176221,pt=-0.05868657427277152,bike=-1.1082142462864208,ride=-0.26412215176755466
 ASC_CALIB_INITIAL_3 := car=-0.24687102068884909,pt=0.31212885153753606,bike=-0.9122497448793461,ride=-1.1981093625263186
 ASC_CALIB_INITIAL_10 := car=-0.487593225702316,pt=0.43220302370275404,bike=-0.8720995248245994,ride=-1.153972863285258
 ASC_CALIB_INITIAL ?= $(ASC_CALIB_INITIAL_$(SAMPLE))
@@ -122,7 +123,7 @@ ASC_CALIB_INITIAL ?= $(ASC_CALIB_INITIAL_$(SAMPLE))
 ## every trial. Empty means the parameters stay as they are in the generated config.
 ASC_CALIB_BASE_PARAMS ?=
 
-.PHONY: setup python-env import prepare prepare-network-and-counts prepare-freight prepare-calibration prepare-run-cadyts prepare-initial prepare-asc-calibration analyze-freight
+.PHONY: setup python-env import input-data prepare prepare-network-and-counts prepare-freight prepare-calibration prepare-run-cadyts prepare-initial prepare-asc-calibration analyze-freight
 .DELETE_ON_ERROR:
 
 ###################################
@@ -182,7 +183,7 @@ REGIONALSTAT_COMMUTER := $(GERMANY)/regionalstatistik/commuter.csv
 ## (link no longer working; in general, mcloud no longer exists; RegioStar = spatial planning categories)
 #REGIOSTAR_URL := https://mcloud.de/downloads/mcloud/536149D1-2902-4975-9F7D-253191C0AD07/RegioStaR-Referenzdateien.xlsx
 REGIOSTAR := $(GERMANY)/RegioStaR-Referenzdateien.xlsx
-VEHICLESFILE_IN := input/v7.0/berlin-v7.0-vehicleTypes-hbefaFixed.xml
+VEHICLESFILE_IN := input/v7.2/berlin-v7.2-vehicleTypes.xml
 
 ###################################
 ######## OUTPUT ###################
@@ -732,6 +733,15 @@ import:
 	mkdir -p $(dir $(IMPORT_DEST))
 	$(DVC) import-url remote://$(IMPORT_REMOTE)/$(IMPORT_PATH) $(IMPORT_DEST)
 	@echo "imported $(IMPORT_DEST) - add it to the INPUT section and commit the .dvc file"
+
+# Download the DVC-tracked input files from the SVN remotes; see "Input data (DVC)" in the README.
+# `dvc update` re-pins every import to the current state of the source, so pointer files of inputs
+# that changed on the SVN are rewritten: they are listed at the end, commit them only on purpose.
+# Do not add --no-download, it writes pointer files with an empty hash.
+input-data:
+	@command -v $(DVC) >/dev/null || { echo "$(DVC) not found; run: make python-env" >&2; exit 1; }
+	$(DVC) update -R input
+	@git status --short -- input | grep '\.dvc$$' && echo "the .dvc files above changed: the source moved on, commit them only if you want the new version" || true
 
 prepare-network-and-counts: $(NETWORK_MATSIM_PT) $(VMZ_COUNTS)
 	echo done
