@@ -123,7 +123,7 @@ ASC_CALIB_INITIAL ?= $(ASC_CALIB_INITIAL_$(SAMPLE))
 ## every trial. Empty means the parameters stay as they are in the generated config.
 ASC_CALIB_BASE_PARAMS ?=
 
-.PHONY: setup python-env import prepare prepare-network-and-counts prepare-freight prepare-calibration prepare-run-cadyts prepare-initial prepare-asc-calibration analyze-freight
+.PHONY: setup python-env import input-data prepare prepare-network-and-counts prepare-freight prepare-calibration prepare-run-cadyts prepare-initial prepare-asc-calibration analyze-freight
 .DELETE_ON_ERROR:
 
 ###################################
@@ -733,6 +733,15 @@ import:
 	mkdir -p $(dir $(IMPORT_DEST))
 	$(DVC) import-url remote://$(IMPORT_REMOTE)/$(IMPORT_PATH) $(IMPORT_DEST)
 	@echo "imported $(IMPORT_DEST) - add it to the INPUT section and commit the .dvc file"
+
+# Download the DVC-tracked input files from the SVN remotes; see "Input data (DVC)" in the README.
+# `dvc update` re-pins every import to the current state of the source, so pointer files of inputs
+# that changed on the SVN are rewritten: they are listed at the end, commit them only on purpose.
+# Do not add --no-download, it writes pointer files with an empty hash.
+input-data:
+	@command -v $(DVC) >/dev/null || { echo "$(DVC) not found; run: make python-env" >&2; exit 1; }
+	$(DVC) update -R input
+	@git status --short -- input | grep '\.dvc$$' && echo "the .dvc files above changed: the source moved on, commit them only if you want the new version" || true
 
 prepare-network-and-counts: $(NETWORK_MATSIM_PT) $(VMZ_COUNTS)
 	echo done
