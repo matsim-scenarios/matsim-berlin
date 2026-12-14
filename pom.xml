@@ -5,12 +5,11 @@
 		<groupId>org.matsim</groupId>
 		<artifactId>matsim-all</artifactId>
 
-		<!-- PR-labelled release -->
-		<!-- <version>2027.0-2026w16</version> -->
+		<!-- PR-labelled release (matsim-libs#5351: person-based accessibility with each person's scoring parameters) -->
+		<version>2027.0-PR5351</version>
 
-		<!-- snapshot == not recommended: rather use PR-labelled release!
-		Needed until the person-based accessibility changes are in a matsim release. -->
-		<version>2027.0-SNAPSHOT</version>
+		<!-- snapshot == not recommended: rather use PR-labelled release!-->
+		<!-- <version>2027.0-SNAPSHOT</version> -->
 	</parent>
 
 	<modelVersion>4.0.0</modelVersion>
