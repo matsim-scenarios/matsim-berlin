@@ -234,14 +234,24 @@ elasticities_share <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network
   mutate(elasticity = as.numeric(elasticity)) %>% 
   mutate(
     case = case_when(
-      str_detect(run, "speed-2.98") ~ "fully-teleported-speed-2.98",
+      str_detect(run, "speed-2.98") ~ "fully teleported",
       str_detect(run, "base-case-ctd") ~ "network routes\n + teleported",
       str_detect(run, "bike-teleported") ~ "fully teleported",
       str_detect(run, "bike-in-qsim") ~ paste0("qsim", str_extract(run, "(?<=pce-)[0-9.]+")),
       TRUE ~ "Other"
     )
-  ) %>% 
-  mutate(case = factor(case, levels = unique(case))) %>% 
+  ) %>%
+  mutate(case = factor(
+    case,
+    levels = c(
+      "fully teleported",
+      "network routes\n + teleported",
+      setdiff(
+        unique(case),
+        c("fully teleported", "network routes\n + teleported")
+      )
+    )
+  )) %>%
   filter(`speed factor`!=0.95) %>% 
   filter(`speed factor`!=1.05)
 
@@ -282,7 +292,7 @@ elasticities_share <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network
 #   ) %>%
 #   mutate(case = factor(case, levels = unique(case)))
 
-elasticities_no_0 <- elasticities_share %>% 
+elasticities_no_0 <- elasticities_share %>%
   filter(elasticity != 0)
 
 # elasticities_base_no_routes_no_0 <- elasticities_share_base_no_routes %>%
@@ -314,9 +324,6 @@ shares_plot
 #   geom_line(linewidth = 2) +
 #   geom_point(size = 3)
 # shares_plot_same_jar
-
-
-
 
 elasticities_plot <- ggplot(
   elasticities_no_0,
@@ -395,7 +402,40 @@ elasticities_plot
 #   )
 # elasticities_plot_base_no_routes
 
+elasticities_1.1_only <- elasticities_no_0 %>%
+  filter(`speed factor`==1.1)
+
+elasticities_1.1_plot <- ggplot(
+  elasticities_1.1_only,
+  aes(
+    x = `bike speed [km/h]`,
+    y = elasticity,
+    fill = case,
+    group = case
+  )
+) +
+  geom_col(width = 0.8, position = position_dodge(width = 0.9)) +
+  scale_fill_okabe_ito(order = c(1, 2, 3, 4, 5, 6, 7, 8)) +
+  labs(
+    x = NULL,
+    y = "bicycle speed elasticity"
+  ) +
+  scale_x_continuous(breaks = NULL) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(hjust = 0.5, size = 20),
+    axis.title = element_text(size = 21),
+    axis.text = element_text(size = 20),
+    axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+    legend.title = element_text(size = 20),
+    legend.text = element_text(size = 19),
+    plot.margin = margin(5, 5, 5, 5)
+  )
+
+elasticities_1.1_plot
+
 ggsave("bicycle_speed_elasticities_plot.pdf", elasticities_plot, dpi = 500, w = 9, h = 9)
+ggsave("bicycle_speed_elasticities_1.1_only_plot.pdf", elasticities_1.1_plot, dpi = 500, w = 9, h = 9)
 # ggsave("bicycle_speed_elasticities_plot_additional_teleported_runs.pdf", elasticities_plot, dpi = 500, w = 9, h = 9)
 
 ############################################ avg bicycle network speed per link type ##################################################
