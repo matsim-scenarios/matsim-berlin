@@ -648,6 +648,7 @@ $(BERLIN_ASC_CALIB_CONFIG): $(RUN_CONFIG_TEMPLATE) | setup
 	 -e "s/==SAMPLE==/$(SAMPLE_PCT)/g"\
 	 -e "s/==SAMPLE_SIZE==/$(SAMPLE_SIZE)/g"\
 	 -e "s/==COUNTS_SCALE==/$(COUNTS_SCALE)/g"\
+	 -e "s/==SIM_PERIOD_DAYS==/$(SIM_PERIOD_DAYS)/g"\
 	 -e "s|==AREA_SHP==|$(abspath $(AREA_SHP))|g"\
 	 $< > $@
 
