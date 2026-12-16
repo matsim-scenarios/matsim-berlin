@@ -32,6 +32,11 @@ public final class RunActivitySampling implements MATSimAppCommand, PersonAlgori
 	private static final Logger log = LogManager.getLogger(RunActivitySampling.class);
 
 	/**
+	 * Column of the person table containing the SrV 2018 household net income class (1..10), see {@link SrV18IncomeClass}.
+	 */
+	static final String INCOME_CLASS_COLUMN = "SrV18_income_class";
+
+	/**
 	 * Maps person index to list of activities.
 	 */
 	private final Map<String, List<CSVRecord>> activities = new HashMap<>();
@@ -274,7 +279,8 @@ public final class RunActivitySampling implements MATSimAppCommand, PersonAlgori
 		String idx = matcher.matchPerson(person, rnd);
 		CSVRecord row = matcher.getPerson(idx);
 
-		copyAttributes(row, person);
+		// Separate generator for the income, so that the stream used for plan creation is not affected
+		copyAttributes(row, person, initRandomNumberGenerator(person).split());
 
 		String mobile = row.get("mobile_on_day");
 
@@ -307,12 +313,16 @@ public final class RunActivitySampling implements MATSimAppCommand, PersonAlgori
 
 	/**
 	 * Copy attributes from csv record to person.
+	 *
+	 * @param rnd random number generator used to sample the income within the person's income class
 	 */
-	public void copyAttributes(CSVRecord row, Person person) {
+	public void copyAttributes(CSVRecord row, Person person, SplittableRandom rnd) {
 		PersonUtils.setCarAvail(person, row.get("car_avail").equals("True") ? "always" : "never");
 		PersonUtils.setLicence(person, row.get("driving_license").toLowerCase());
 
-		double income = Double.parseDouble(row.get("income"));
+		// Personal equivalent income: sampled household income divided by equivalent household size
+		double income = SrV18IncomeClass.fromValue(Integer.parseInt(row.get(INCOME_CLASS_COLUMN))).sample(rnd)
+			/ Double.parseDouble(row.get("equivalent_size"));
 
 		// Define a minimum income
 		PersonUtils.setIncome(person, Math.max(249, (int) Math.round(income)));

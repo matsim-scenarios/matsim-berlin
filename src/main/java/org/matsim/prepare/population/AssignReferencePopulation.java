@@ -135,7 +135,7 @@ public class AssignReferencePopulation implements MATSimAppCommand {
 				boolean success = planBuilder.assignLocationsFromZones(e.getKey(), plan, homeCoord);
 
 				if (success) {
-					sampling.copyAttributes(p, person);
+					sampling.copyAttributes(p, person, rnd);
 					person.getAttributes().putAttribute(TripAnalysis.ATTR_REF_WEIGHT, p.get("p_weight"));
 					person.removePlan(person.getSelectedPlan());
 					person.addPlan(plan);

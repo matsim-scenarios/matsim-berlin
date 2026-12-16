@@ -3,16 +3,22 @@
 <config>
 	<module name="timeAllocationMutator">
 		<param name="mutationRange" value="1800.0"/>
-		<param name="mutateAroundInitialEndTimeOnly" value="true"/>
+		<!-- short activities are duration based (see prepare end-time-to-duration), and mutating a
+		     10 min activity by up to half an hour makes no sense, so only end times are mutated -->
+		<param name="mutationAffectsDuration" value="false"/>
+		<!-- as in dresden: end times may not be mutated past the end of the simulated day, otherwise they
+		     random walk into a time that is never simulated. Must be at least dsim.endTime. -->
+		<param name="latestActivityEndTime" value="36:00:00"/>
 	</module>
 	<module name="controller">
 		<param name="lastIteration" value="500"/>
 		<param name="overwriteFiles" value="failIfDirectoryExists"/>
 		<param name="runId" value="berlin-==VERSION=="/>
-		<param name="outputDirectory" value="./output/berlin-==VERSION==-10pct"/>
+		<param name="outputDirectory" value="./output/berlin-==VERSION==-==SAMPLE=="/>
 		<param name="writeEventsInterval" value="100"/>
 		<param name="writePlansInterval" value="100"/>
 		<param name="routingAlgorithmType" value="SpeedyALT"/>
+		<param name="mobsim" value="dsim"/>
 	</module>
 	<module name="global">
 		<param name="coordinateSystem" value="EPSG:25832"/>
@@ -23,7 +29,7 @@
 		<param name="inputNetworkFile" value="./berlin-==VERSION==-network-with-pt.xml.gz"/>
 	</module>
 	<module name="plans">
-		<param name="inputPlansFile" value="./berlin-==VERSION==-10pct.plans.xml.gz"/>
+		<param name="inputPlansFile" value="./berlin-==VERSION==-==SAMPLE==.plans.xml.gz"/>
 		<param name="removingUnnecessaryPlanAttributes" value="true"/>
 	</module>
 	<module name="vehicles">
@@ -63,6 +69,20 @@
 		<param name="insertingWaitingVehiclesBeforeDrivingVehicles" value="true"/>
 		<param name="usePersonIdForMissingVehicleId" value="false"/>
 	</module>
+	<!-- dsim, the parallel mobsim, runs the network modes and pt. It takes the flow and storage capacity
+	     factors from the qsim module and scales the vehicles' pce by 1 / flowCapacityFactor instead of
+	     the links. The rest of the qsim module has no effect under dsim; the settings here mirror it. -->
+	<module name="dsim">
+		<param name="networkModes" value="car,truck,freight"/>
+		<param name="startTime" value="00:00:00"/>
+		<param name="endTime" value="36:00:00"/>
+		<param name="stuckTime" value="30.0"/>
+		<param name="trafficDynamics" value="kinematicWaves"/>
+		<param name="linkDynamics" value="PassingQ"/>
+		<param name="vehicleBehavior" value="teleport"/>
+		<param name="partitioning" value="bisect"/>
+		<param name="threads" value="12"/>
+	</module>
 
 
 	<module name="transitRouter">
@@ -75,6 +95,13 @@
 	</module>
 	<module name="vspExperimental">
 		<param name="vspDefaultsCheckingLevel" value="abort"/>
+	</module>
+
+	<!-- The last activity of a plan that does not wrap around is scored up to simulationPeriodInDays * 24h,
+	     27:00 at 1.125. Filled in from SIM_PERIOD_DAYS in the Makefile, which reschedule-late-plans and
+	     encode-typical-duration get as well. -->
+	<module name="scenario">
+		<param name="simulationPeriodInDays" value="==SIM_PERIOD_DAYS=="/>
 	</module>
 
 	<module name="scoring">

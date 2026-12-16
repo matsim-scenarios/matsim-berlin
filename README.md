@@ -16,9 +16,11 @@ For further information, refer to the paper under the [Citation](#Citation) sect
 
 Currently, there are multiple versions of the MATSim Open Berlin model:
 
-### 10pct scenario (`input/v7.0`)
+### 1pct, 3pct and 10pct scenarios (`input/v7.2-pre-3`)
 
-This scenario contains a 10pct, 3pct and 1pct sample of the Greater Berlin population; road capacities are accordingly reduced. The scenario is calibrated taking into consideration the traffic counts, modal split and mode-specific trip distance distributions.
+These scenarios contain a 1pct, 3pct and 10pct sample of the Greater Berlin population, built by the pipeline (the `Makefile`) at 25pct and downsampled; road capacities are accordingly reduced. They score as v6.4 did, reimplemented on the current code, their mode constants are calibrated against the modal split for each sample, and they are simulated with `dsim` (see the [Note on `dsim`](#note-on-dsim)). Their input files are on shared-svn, in `berlin-v7.2-pre-3`, which needs the VSP login: set `MATSIM_HTTP_USER` and `MATSIM_HTTP_PASSWORD`. The `README.txt` there says how they were made.
+
+The released versions up to v7.1 are on public-svn (see the [Note](#note) below). Their configs were removed from `input/`, because their scoring parameters don't fit the current code.
 
 ## Citation
 
@@ -40,6 +42,81 @@ The **MATSim input files, output files, analysis data and visualizations** are l
 ## Note
 
 Handling of large files within git is not without problems (git lfs files are not included in the zip download; we have to pay; ...).  In consequence, large files, both on the input and on the output side, reside at https://svn.vsp.tu-berlin.de/repos/public-svn/matsim/scenarios/countries/de/berlin .  
+
+----
+## Prerequisites
+
+You need these only to regenerate the scenario with the `Makefile`; to run a published scenario, see the sections above.
+
+| | |
+| --- | --- |
+| Java and Maven | the build uses the bundled `./mvnw`, so only a JDK has to be installed |
+| Make | the pipeline is a `Makefile` |
+| `make python-env` | everything installed from python: DVC, `netconvert` and the calibration interpreter |
+
+`make python-env` builds a virtual environment in `.venv` from `requirements.txt`, which pins all three:
+
+```bash
+make python-env
+```
+
+The `Makefile` then finds `.venv` on its own — there is nothing to activate. The rules that need
+it check for it first and tell you to run the target if it is missing, rather than failing with a
+bare "command not found". Re-run it after changing `requirements.txt`; it is a no-op otherwise.
+
+To use your own installation of either tool instead, override `PYTHON` or `NETCONVERT`
+(e.g. `make PYTHON=python3 …`), and the environment is not built at all. Note that activating a
+virtual environment in your shell has no effect on what `make` runs, since `PYTHON` points into
+`.venv` explicitly.
+
+The commands below spell DVC out as `.venv/bin/dvc`, because that is where `make python-env` puts
+it. Activating `.venv` and saying `dvc` works just as well.
+
+----
+## Input data (DVC)
+
+The large input and output files are tracked with [DVC](https://dvc.org) rather than git: git holds only a small `*.dvc` pointer file per artifact (source URL, hash and size), and the data itself is fetched on demand into a local cache.
+
+DVC is pinned in `requirements.txt` because `dvc update` rewrites every pointer file, and different
+DVC versions serialize them differently, so an unpinned DVC churns all of `input/**/*.dvc` without
+any data having changed.
+
+### Remotes
+
+| Remote | Holds | Access |
+| --- | --- | --- |
+| `public-svn` | public input files | open, no credentials |
+| `shared-svn` | non-public input files | VSP SVN account |
+| `cluster-home` (default) | generated `output/` data | account on the TU math cluster |
+
+The remote URLs deliberately carry no user name, so each person configures their own in `.dvc/config.local`, which is not committed:
+
+```bash
+# non-public inputs
+.venv/bin/dvc remote modify --local shared-svn auth basic
+.venv/bin/dvc remote modify --local shared-svn user <your-svn-user>
+.venv/bin/dvc remote modify --local shared-svn password <your-svn-password>
+
+# generated output on the cluster
+.venv/bin/dvc remote modify --local cluster-home user <your-cluster-login>
+```
+
+### Getting the input data
+
+The files under `input/` are pinned imports of files on the VSP SVN servers (ca. 1.2 GB in total). Download them from there with:
+
+```bash
+make input-data
+```
+
+This runs `.venv/bin/dvc update -R input` and lists the pointer files that changed.
+
+Note that `dvc pull` does **not** fetch these: it only ever talks to the default remote, which is `cluster-home`. Use `dvc pull` to download a previously generated `output/` directory (ca. 2.7 GB) instead of building it yourself, and `dvc add output && dvc push` to share the result of your own `make` run.
+
+Two things to watch out for with `dvc update`:
+
+* It re-pins every import to the current state of the source. If a file on the SVN has changed, its `*.dvc` file changes too, so check `git status` afterwards and commit those changes only if you intend to move to the new version.
+* Do not pass `--no-download`. Without the data DVC cannot hash it, so it writes pointer files with an empty output hash.
 
 ----
 ## Simple things (without installing/running MATSim)
@@ -92,6 +169,36 @@ This will update your repository to the newest version.
 ## Run the MATSim Berlin scenario ...
 
 (Requires either cloning or downloading the repository.)
+
+### Note on `dsim`
+
+The configs in `input/v7.2-pre-3` and the pipeline's config
+templates (`input/*-template.xml`) use the distributed mobsim `dsim`
+(`<param name="mobsim" value="dsim" />`) instead of `qsim`. `dsim` accesses an internal JDK API,
+so the JVM has to be started with
+
+```
+--add-exports java.base/jdk.internal.misc=ALL-UNNAMED
+```
+
+Without that argument the run fails on start-up. The pipeline's scripts (`src/main/sh/cadyts.sh`,
+`src/main/python/calibrate.py`) pass it. Pass it before `-jar` or before the main class,
+e.g.
+
+```bash
+java --add-exports java.base/jdk.internal.misc=ALL-UNNAMED -jar [FILENAME].jar
+```
+
+In an IDE, add it to the VM options of the run configuration. Note that the argument has to go to
+the JVM that actually runs MATSim: when starting the jar by double-click, the MATSim GUI opens a
+second JVM for the run, so start the jar from the command line as shown above instead.
+
+
+When running on a HPC-cluster you also need to add to your runscript or .bashrc
+
+```
+module load metis-5.1
+```
 
 <details>
 <summary>    
