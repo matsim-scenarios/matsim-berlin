@@ -3,11 +3,13 @@ package org.matsim.run;
 import com.google.inject.Key;
 import com.google.inject.multibindings.Multibinder;
 import com.google.inject.name.Names;
+import org.apache.commons.rng.core.source64.XoRoShiRo128PlusPlus;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.matsim.analysis.AgentWiseComparison;
 import org.matsim.api.core.v01.Scenario;
 import org.matsim.api.core.v01.TransportMode;
+import org.matsim.api.core.v01.population.Person;
 import org.matsim.application.MATSimAppCommand;
 import org.matsim.application.MATSimApplication;
 import org.matsim.contrib.emissions.OsmHbefaMapping;
@@ -19,9 +21,12 @@ import org.matsim.core.config.ConfigUtils;
 import org.matsim.core.config.groups.*;
 import org.matsim.core.controler.AbstractModule;
 import org.matsim.core.controler.Controler;
+import org.matsim.core.population.PersonUtils;
+import org.matsim.core.population.PopulationUtils;
 import org.matsim.core.replanning.strategies.DefaultPlanStrategiesModule;
 import org.matsim.core.router.costcalculators.TravelDisutilityFactory;
 import org.matsim.core.router.util.TravelTime;
+import org.matsim.core.scoring.functions.ModeUtilityParameters;
 import org.matsim.dashboard.BerlinDashboardProvider;
 import org.matsim.simwrapper.DashboardProvider;
 import org.matsim.simwrapper.SimWrapperConfigGroup;
@@ -29,7 +34,7 @@ import org.matsim.simwrapper.SimWrapperModule;
 import picocli.CommandLine;
 
 import java.nio.file.Path;
-import java.util.List;
+import java.util.*;
 
 import static org.matsim.contrib.common.conventions.vsp.SubpopulationDefaultNames.*;
 import static org.matsim.core.config.groups.ReplanningConfigGroup.StrategySettings;
@@ -43,6 +48,8 @@ public class OpenBerlinScenario extends MATSimApplication {
 	public static final String CRS = "EPSG:25832";
 
 	private static final Logger log = LogManager.getLogger(OpenBerlinScenario.VERSION);
+	private static final int TASTE_WARMUP_DRAWS = 100;
+	private final double[] bikeTasteRange = {-5.0, 5.0};
 
 	@CommandLine.Option(names = "--with-opening-times",
 		description = "Give the activity types their opening times. Off by default: the per-activity typical " +
@@ -125,6 +132,8 @@ public class OpenBerlinScenario extends MATSimApplication {
 
 	@Override
 	protected void prepareScenario(Scenario scenario) {
+		if (bikeTasteRange != null) prepareUniformBikeTastes(scenario);
+
 		// yyyyyy there should be a scenario checker that checks if we are separating out the subpopulation scoring.
 		// Programmed by Ricardo.  Maybe this is not yet in 8.0-pre, but it should at least exist already in a comment.
 		// kai, oct'26
@@ -132,6 +141,48 @@ public class OpenBerlinScenario extends MATSimApplication {
 		// add hbefa link attributes. Shouldn't this go upstream?
 		OsmHbefaMapping.build().addHbefaMappings(scenario.getNetwork() );
 		scenario.addScenarioChecker( new Hbefa41ScenarioChecker());
+	}
+
+	private void prepareUniformBikeTastes(Scenario scenario) {
+		if (bikeTasteRange.length != 2 || !Double.isFinite(bikeTasteRange[0])
+			|| !Double.isFinite(bikeTasteRange[1]) || bikeTasteRange[0] >= bikeTasteRange[1]
+			|| !Double.isFinite(bikeTasteRange[1] - bikeTasteRange[0]))
+			throw new IllegalArgumentException("--bike-taste-range needs finite MIN,MAX with MIN < MAX.");
+
+		TasteVariationsConfigParameterSet taste = scenario.getConfig().scoring().getScoringParametersOrDefault(SUBPOP_PERSON).getOCreateTasteVariationsParams();
+		Set<ModeUtilityParameters.Type> types = new HashSet<>(taste.getVariationsOf());
+		types.add(ModeUtilityParameters.Type.constant);
+		taste.setVariationsOf(types);
+		Set<String> excluded = new HashSet<>(taste.getExcludeSubpopulations());
+		excluded.remove(SUBPOP_PERSON);
+		taste.setExcludeSubpopulations(excluded);
+
+		int drawn = 0;
+		// Match PseudoRandomScorer's global-seed initialization and generator warm-up.
+		// We create the tastes new in every run. However, when we use the same seed results a
+		// are still reproducible.
+		SplittableRandom globalRandom = new SplittableRandom(scenario.getConfig().global().getRandomSeed());
+		for (int i = 0; i < TASTE_WARMUP_DRAWS; i++) globalRandom.nextDouble();
+		long globalSeed = globalRandom.nextLong();;
+		for (Person person : scenario.getPopulation().getPersons().values()) {
+			if (!SUBPOP_PERSON.equals(PopulationUtils.getSubpopulation(person))) continue;
+			Map<String, Map<ModeUtilityParameters.Type, Double>> variations = PersonUtils.getModeTasteVariations(person);
+			if (variations == null) variations = new HashMap<>();
+			//restet the current taste variations
+			variations.clear();
+			for (String mode : List.of(TransportMode.bike)) {
+				// Frozen person/mode preference: unlike a trip error, this must not depend on origin or plan.
+				long personModeSeed = ((long) person.getId().toString().hashCode() << 32) | (mode.hashCode() & 0xFFFFFFFFL);
+				XoRoShiRo128PlusPlus random = new XoRoShiRo128PlusPlus(globalSeed, personModeSeed);
+				for (int i = 0; i < TASTE_WARMUP_DRAWS; i++) random.nextLong();
+				double offset = bikeTasteRange[0] + (bikeTasteRange[1] - bikeTasteRange[0]) * random.nextDouble();
+				variations.computeIfAbsent(mode, ignored -> new EnumMap<>(ModeUtilityParameters.Type.class))
+					.put(ModeUtilityParameters.Type.constant, offset);
+			}
+			PersonUtils.setModeTasteVariations(person, variations);
+			drawn++;
+		}
+		log.info("Assigned uniform bike constant offsets in [{}, {}) to {} person agents", bikeTasteRange[0], bikeTasteRange[1], drawn);
 	}
 
 	@Override
