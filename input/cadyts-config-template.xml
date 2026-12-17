@@ -110,6 +110,7 @@
 		<param name="pathSizeLogitBeta" value="0"/>
 
 		<parameterset type="scoringParameters">
+			<param name="subpopulation" value="person"/>
 
 			<param name="marginalUtilityOfMoney" value="1.0"/>
 			<param name="performing" value="6.0"/>
