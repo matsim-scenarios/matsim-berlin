@@ -9,6 +9,7 @@ import org.apache.logging.log4j.Logger;
 import org.matsim.analysis.AgentWiseComparison;
 import org.matsim.api.core.v01.Scenario;
 import org.matsim.api.core.v01.TransportMode;
+import org.matsim.api.core.v01.population.Person;
 import org.matsim.application.MATSimAppCommand;
 import org.matsim.application.MATSimApplication;
 import org.matsim.contrib.emissions.OsmHbefaMapping;
@@ -33,11 +34,7 @@ import org.matsim.simwrapper.SimWrapperModule;
 import picocli.CommandLine;
 
 import java.nio.file.Path;
-import java.util.EnumMap;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.SplittableRandom;
+import java.util.*;
 
 import static org.matsim.contrib.common.conventions.vsp.SubpopulationDefaultNames.*;
 import static org.matsim.core.config.groups.ReplanningConfigGroup.StrategySettings;
@@ -152,29 +149,29 @@ public class OpenBerlinScenario extends MATSimApplication {
 			|| !Double.isFinite(bikeTasteRange[1] - bikeTasteRange[0]))
 			throw new IllegalArgumentException("--bike-taste-range needs finite MIN,MAX with MIN < MAX.");
 
-		var taste = scenario.getConfig().scoring().getScoringParametersOrDefault(SUBPOP_PERSON).getOCreateTasteVariationsParams();
-		var types = new HashSet<>(taste.getVariationsOf());
+		TasteVariationsConfigParameterSet taste = scenario.getConfig().scoring().getScoringParametersOrDefault(SUBPOP_PERSON).getOCreateTasteVariationsParams();
+		Set<ModeUtilityParameters.Type> types = new HashSet<>(taste.getVariationsOf());
 		types.add(ModeUtilityParameters.Type.constant);
 		taste.setVariationsOf(types);
-		var excluded = new HashSet<>(taste.getExcludeSubpopulations());
+		Set<String> excluded = new HashSet<>(taste.getExcludeSubpopulations());
 		excluded.remove(SUBPOP_PERSON);
 		taste.setExcludeSubpopulations(excluded);
 
 		int drawn = 0;
 		// Match PseudoRandomScorer's global-seed initialization and generator warm-up.
-		var globalRandom = new SplittableRandom(scenario.getConfig().global().getRandomSeed());
+		SplittableRandom globalRandom = new SplittableRandom(scenario.getConfig().global().getRandomSeed());
 		for (int i = 0; i < TASTE_WARMUP_DRAWS; i++) globalRandom.nextDouble();
 		long globalSeed = globalRandom.nextLong();;
-		for (var person : scenario.getPopulation().getPersons().values()) {
+		for (Person person : scenario.getPopulation().getPersons().values()) {
 			if (!SUBPOP_PERSON.equals(PopulationUtils.getSubpopulation(person))) continue;
-			var variations = PersonUtils.getModeTasteVariations(person);
+			Map<String, Map<ModeUtilityParameters.Type, Double>> variations = PersonUtils.getModeTasteVariations(person);
 			if (variations == null) variations = new HashMap<>();
 			//restet the current taste variations
 			variations.clear();
 			for (String mode : List.of(TransportMode.bike)) {
 				// Frozen person/mode preference: unlike a trip error, this must not depend on origin or plan.
 				long personModeSeed = ((long) person.getId().toString().hashCode() << 32) | (mode.hashCode() & 0xFFFFFFFFL);
-				var random = new XoRoShiRo128PlusPlus(globalSeed, personModeSeed);
+				XoRoShiRo128PlusPlus random = new XoRoShiRo128PlusPlus(globalSeed, personModeSeed);
 				for (int i = 0; i < TASTE_WARMUP_DRAWS; i++) random.nextLong();
 				double offset = bikeTasteRange[0] + (bikeTasteRange[1] - bikeTasteRange[0]) * random.nextDouble();
 				variations.computeIfAbsent(mode, ignored -> new EnumMap<>(ModeUtilityParameters.Type.class))
