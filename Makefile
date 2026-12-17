@@ -52,9 +52,9 @@ PIPELINE_PCT := $(PIPELINE_SAMPLE)pct
 CRS := EPSG:25832
 MAKE_XMX ?= 20G
 
-## if you want to override thes variables set them as environment-variables and run make -e
+## if you want to override these variables set them as environment-variables and run make -e
 ## make will then use the environment-variable instead what you defined here.
-SVN_PATH := ..
+SVN_PATH := ../..
 OUTPUT := output
 ## we use a tmp-dir because on the cluster the default-tmp-dir is to small
 TMP_DIR := ./tmp
