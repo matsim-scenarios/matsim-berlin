@@ -27,6 +27,7 @@ import org.matsim.core.replanning.strategies.DefaultPlanStrategiesModule;
 import org.matsim.core.router.costcalculators.TravelDisutilityFactory;
 import org.matsim.core.router.util.TravelTime;
 import org.matsim.core.scoring.functions.ModeUtilityParameters;
+import org.matsim.core.scenario.checkers.VspScenarioCheckerImpl;
 import org.matsim.dashboard.BerlinDashboardProvider;
 import org.matsim.simwrapper.DashboardProvider;
 import org.matsim.simwrapper.SimWrapperConfigGroup;
@@ -134,13 +135,10 @@ public class OpenBerlinScenario extends MATSimApplication {
 	protected void prepareScenario(Scenario scenario) {
 		if (bikeTasteRange != null) prepareUniformBikeTastes(scenario);
 
-		// yyyyyy there should be a scenario checker that checks if we are separating out the subpopulation scoring.
-		// Programmed by Ricardo.  Maybe this is not yet in 8.0-pre, but it should at least exist already in a comment.
-		// kai, oct'26
-
 		// add hbefa link attributes. Shouldn't this go upstream?
 		OsmHbefaMapping.build().addHbefaMappings(scenario.getNetwork() );
 		scenario.addScenarioChecker( new Hbefa41ScenarioChecker());
+		scenario.addScenarioChecker( new VspScenarioCheckerImpl());
 	}
 
 	private void prepareUniformBikeTastes(Scenario scenario) {
