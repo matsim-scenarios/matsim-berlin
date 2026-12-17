@@ -159,6 +159,8 @@ public class OpenBerlinScenario extends MATSimApplication {
 
 		int drawn = 0;
 		// Match PseudoRandomScorer's global-seed initialization and generator warm-up.
+		// We create the tastes new in every run. However, when we use the same seed results a
+		// are still reproducible.
 		SplittableRandom globalRandom = new SplittableRandom(scenario.getConfig().global().getRandomSeed());
 		for (int i = 0; i < TASTE_WARMUP_DRAWS; i++) globalRandom.nextDouble();
 		long globalSeed = globalRandom.nextLong();;
