@@ -6,17 +6,32 @@
 suppressPackageStartupMessages({
   library(tidyverse)
   library(ggokabeito)
+  library(patchwork)
 })
-
-base_parent_dir <- "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.01"
+# K is //sshfs.r/meinhardt@cluster-a.math.tu-berlin.de/net/ils/meinhardt/berlin-v6.4-bike-network-paper
+base_parent_dir <- "K:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-no-routes"
 
 # Enter each desired policy run directory separately. The script searches only
 # inside these directories, so other output directories are not included.
+# K is //sshfs.r/meinhardt@cluster-a.math.tu-berlin.de/net/ils/meinhardt/berlin-v6.4-bike-network-paper
 policy_parent_dirs <- c(
-  "qsim-pce-0.01-speed-factor-0.5" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.01-speed-factor-0.5-no-routes",
-  "qsim-pce-0.01-speed-factor-0.9" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.01-speed-factor-0.9-no-routes",
-  "qsim-pce-0.01-speed-factor-1.1" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.01-speed-factor-1.1-no-routes",
-  "qsim-pce-0.01-speed-factor-1.5" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.01-speed-factor-1.5-no-routes"
+  # base-case-ctd-speed-factor-0.5
+  # bike-teleported-speed-factor-0.5
+  # qsim-pce-0.0-speed-factor-0.5
+  # qsim-pce-0.01-speed-factor-0.5
+  # qsim-pce-0.1-speed-factor-0.5
+  # qsim-pce-0.2-speed-factor-0.5
+  # qsim-pce-0.3-speed-factor-0.5
+  "base-case-ctd-speed-factor-0.5" = "K:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-0.5-no-initial-routes",
+  "base-case-ctd-speed-factor-0.6" = "K:/base-case-ctd/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-0.6-no-routes",
+  "base-case-ctd-speed-factor-0.7" = "K:/base-case-ctd/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-0.7-no-routes",
+  "base-case-ctd-speed-factor-0.8" = "K:/base-case-ctd/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-0.8-no-routes",
+  "base-case-ctd-speed-factor-0.9" = "K:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-0.9-no-initial-routes",
+  "base-case-ctd-speed-factor-1.1" = "K:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-1.1-no-routes",
+  "base-case-ctd-speed-factor-1.2" = "K:/base-case-ctd/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-1.2-no-routes",
+  "base-case-ctd-speed-factor-1.3" = "K:/base-case-ctd/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-1.3-no-routes",
+  "base-case-ctd-speed-factor-1.4" = "K:/base-case-ctd/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-1.4-no-routes",
+  "base-case-ctd-speed-factor-1.5" = "K:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-1.5-no-routes"
 )
 
 # Base bike speed in km/h; each policy speed is base speed * filename factor.
@@ -38,8 +53,9 @@ common_parent_directory <- function(paths) {
     common_parts <- common_parts[seq_len(shared_length)]
   }
   if (length(common_parts) == 0L) {
-    stop("The base and policy directories do not share a common parent.",
-         call. = FALSE)
+    fallback_path <- "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/bicycle_speed_elasticity"
+    print(paste("The base and policy directories do not share a common parent. Using a fallback path:", fallback_path))
+    return(fallback_path)
   }
   paste(common_parts, collapse = "/")
 }
@@ -360,21 +376,68 @@ distance_results <- map_dfr(case_results, "distance")
 distance_income_results <- map_dfr(case_results, "distance_income")
 overall_results <- map_dfr(case_results, "overall")
 
+common_policy_case_file_label <- function(policy_case_values) {
+  case_roots <- unique(as.character(policy_case_values)) %>%
+    stringr::str_remove("-speed-factor-.*$")
+  case_roots <- case_roots[!is.na(case_roots) & nzchar(case_roots)]
+  if (length(case_roots) == 0L) return("policy-cases")
+
+  common_prefix <- case_roots[[1]]
+  for (case_root in case_roots[-1]) {
+    shared_length <- 0L
+    max_length <- min(nchar(common_prefix), nchar(case_root))
+    if (max_length > 0L) {
+      for (i in seq_len(max_length)) {
+        if (substr(common_prefix, i, i) != substr(case_root, i, i)) break
+        shared_length <- i
+      }
+    }
+    common_prefix <- substr(common_prefix, 1, shared_length)
+  }
+
+  # Keep the prefix at a complete hyphen/underscore-delimited component.
+  while (nzchar(common_prefix)) {
+    prefix_length <- nchar(common_prefix)
+    at_component_boundary <- vapply(case_roots, function(case_root) {
+      root_length <- nchar(case_root)
+      root_length == prefix_length ||
+        substr(case_root, prefix_length + 1L, prefix_length + 1L) %in% c("-", "_")
+    }, logical(1))
+    if (all(at_component_boundary)) break
+    common_prefix <- substr(common_prefix, 1, prefix_length - 1L)
+  }
+
+  common_prefix <- stringr::str_remove(common_prefix, "[-_]+$")
+  if (!nzchar(common_prefix)) return("policy-cases")
+  stringr::str_replace_all(common_prefix, "[^A-Za-z0-9._-]+", "_")
+}
+
+policy_case_file_label <- common_policy_case_file_label(overall_results$policy_case)
+
 dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 write_csv(income_results,
           file.path(output_dir,
-                    "bicycle_speed_elasticity_by_income_decile_all_speed_factors.csv"),
+                    paste0("bicycle_speed_elasticity_by_income_decile_",
+                           policy_case_file_label,
+                           "_all_speed_factors.csv")),
           na = "")
 write_csv(distance_results,
           file.path(output_dir,
-                    "bicycle_speed_elasticity_by_distance_bin_all_speed_factors.csv"),
+                    paste0("bicycle_speed_elasticity_by_distance_bin_",
+                           policy_case_file_label,
+                           "_all_speed_factors.csv")),
           na = "")
 write_csv(distance_income_results,
           file.path(output_dir,
-                    "bicycle_speed_elasticity_by_distance_and_income_decile_all_speed_factors.csv"),
+                    paste0("bicycle_speed_elasticity_by_distance_and_income_decile_",
+                           policy_case_file_label,
+                           "_all_speed_factors.csv")),
           na = "")
 write_csv(overall_results,
-          file.path(output_dir, "overall_bicycle_speed_elasticity_all_speed_factors.csv"),
+          file.path(output_dir,
+                    paste0("overall_bicycle_speed_elasticity_",
+                           policy_case_file_label,
+                           "_all_speed_factors.csv")),
           na = "")
 
 theme_set(theme_minimal(base_size = 12))
@@ -385,8 +448,8 @@ income_decile_colors <- setNames(
 )
 
 panel_y_limits <- function(limits) {
-  upper <- max(0, ceiling(max(limits, na.rm = TRUE) / 5) * 5)
-  if (upper == 0 && max(limits, na.rm = TRUE) == 0) upper <- 5
+  max_value <- max(limits, na.rm = TRUE)
+  upper <- max(0, (floor(max_value / 5) + 1) * 5)
   lower <- min(limits, na.rm = TRUE)
   if (lower >= upper) lower <- upper - 5
   c(lower, upper)
@@ -414,19 +477,23 @@ income_plot_data <- income_results %>% filter(is.finite(elasticity))
 distance_plot_data <- distance_results %>% filter(is.finite(elasticity))
 distance_income_plot_data <- distance_income_results %>% filter(is.finite(elasticity))
 
+panel_plots <- list(
+  income_lt_1 = list(),
+  income_gt_1 = list(),
+  distance_lt_1 = list(),
+  distance_gt_1 = list(),
+  distance_income_lt_1 = list(),
+  distance_income_gt_1 = list()
+)
+
 for (case_name in names(policy_cases)) {
   case_income_data <- income_plot_data %>% filter(policy_case == case_name)
   case_distance_data <- distance_plot_data %>% filter(policy_case == case_name)
   case_distance_income_data <- distance_income_plot_data %>%
     filter(policy_case == case_name)
   case_metadata <- overall_results %>% filter(policy_case == case_name)
-  case_subtitle <- as.character(case_metadata$speed_group[[1]])
-  file_case_name <- stringr::str_replace_all(case_name, "[^A-Za-z0-9_-]+", "_")
-  direction_tag <- if_else(
-    case_metadata$policy_speed_factor[[1]] < 1,
-    "speed-factor-lt-1",
-    "speed-factor-gt-1"
-  )
+  speed_factor <- case_metadata$policy_speed_factor[[1]]
+  direction_key <- if (speed_factor < 1) "lt_1" else "gt_1"
 
   income_plot <- ggplot(
     case_income_data,
@@ -448,8 +515,7 @@ for (case_name in names(policy_cases)) {
     labs(
       x = "Income decile [Eu] (base case income)",
       y = "Bicycle speed elasticity",
-      title = "Bicycle speed elasticity by Income decile [Eu]",
-      subtitle = case_subtitle
+      title = case_name
     )
 
   distance_plot <- ggplot(
@@ -467,8 +533,7 @@ for (case_name in names(policy_cases)) {
     labs(
       x = "Bicycle trip distance bin",
       y = "Bicycle speed elasticity",
-      title = "Bicycle speed elasticity by distance bin",
-      subtitle = case_subtitle
+      title = case_name
     ) +
     theme(axis.text.x = element_text(angle = 35, hjust = 1))
 
@@ -497,30 +562,71 @@ for (case_name in names(policy_cases)) {
     labs(
       x = "Bicycle trip distance bin",
       y = "Bicycle speed elasticity",
-      title = "Bicycle speed elasticity by distance and Income decile [Eu]",
-      subtitle = case_subtitle
+      title = case_name
     ) +
     theme(axis.text.x = element_text(angle = 35, hjust = 1))
 
-  ggsave(file.path(
-    output_dir,
-    paste0("bicycle_speed_elasticity_by_income_decile_", direction_tag,
-           "_", file_case_name, ".pdf")
-  ), income_plot, width = 10, height = 6)
-  ggsave(file.path(
-    output_dir,
-    paste0("bicycle_speed_elasticity_by_distance_bin_", direction_tag,
-           "_", file_case_name, ".pdf")
-  ), distance_plot, width = 10, height = 6)
-  ggsave(file.path(
-    output_dir,
-    paste0("bicycle_speed_elasticity_by_distance_and_income_decile_",
-           direction_tag, "_", file_case_name, ".pdf")
-  ), distance_income_plot, width = 14, height = 7)
-
-  print(income_plot)
-  print(distance_plot)
-  print(distance_income_plot)
+  panel_plots[[paste0("income_", direction_key)]][[case_name]] <- income_plot
+  panel_plots[[paste0("distance_", direction_key)]][[case_name]] <- distance_plot
+  panel_plots[[paste0("distance_income_", direction_key)]][[case_name]] <-
+    distance_income_plot
 }
+
+save_plot_panel <- function(plots, filename, title) {
+  if (length(plots) == 0L) return(invisible(NULL))
+
+  plot_count <- length(plots)
+  ncol <- ceiling(sqrt(plot_count))
+  nrow <- ceiling(plot_count / ncol)
+  panel <- wrap_plots(plots, ncol = ncol, guides = "collect") +
+    plot_annotation(title = title)
+
+  ggsave(
+    filename = file.path(output_dir, filename),
+    plot = panel,
+    width = 10 * ncol,
+    height = 6 * nrow + 0.5
+  )
+  print(panel)
+}
+
+save_plot_panel(
+  panel_plots$income_lt_1,
+  paste0("bicycle_speed_elasticity_by_income_decile_",
+         policy_case_file_label, "_speed-factor-lt-1.pdf"),
+  "Bicycle speed elasticity by income decile - Speed factor < 1.0"
+)
+save_plot_panel(
+  panel_plots$income_gt_1,
+  paste0("bicycle_speed_elasticity_by_income_decile_",
+         policy_case_file_label, "_speed-factor-gt-1.pdf"),
+  "Bicycle speed elasticity by income decile - Speed factor > 1.0"
+)
+save_plot_panel(
+  panel_plots$distance_lt_1,
+  paste0("bicycle_speed_elasticity_by_distance_bin_",
+         policy_case_file_label, "_speed-factor-lt-1.pdf"),
+  "Bicycle speed elasticity by distance bin - Speed factor < 1.0"
+)
+save_plot_panel(
+  panel_plots$distance_gt_1,
+  paste0("bicycle_speed_elasticity_by_distance_bin_",
+         policy_case_file_label, "_speed-factor-gt-1.pdf"),
+  "Bicycle speed elasticity by distance bin - Speed factor > 1.0"
+)
+save_plot_panel(
+  panel_plots$distance_income_lt_1,
+  paste0("bicycle_speed_elasticity_by_distance_and_income_decile_",
+         policy_case_file_label, "_speed-factor-lt-1.pdf"),
+  paste("Bicycle speed elasticity by distance and income decile -",
+        "Speed factor < 1.0")
+)
+save_plot_panel(
+  panel_plots$distance_income_gt_1,
+  paste0("bicycle_speed_elasticity_by_distance_and_income_decile_",
+         policy_case_file_label, "_speed-factor-gt-1.pdf"),
+  paste("Bicycle speed elasticity by distance and income decile -",
+        "Speed factor > 1.0")
+)
 
 print(overall_results)
