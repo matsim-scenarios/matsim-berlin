@@ -237,13 +237,6 @@
 				<param name="monetaryDistanceRate" value="0.0" />
 				<param name="mode" value="walk" />
 			</parameterset>
-			<parameterset type="modeParams">
-				<!-- Constant added to pt legs that use a bus. (Scoring for the whole pt trip still applies) -->
-				<param name="constant" value="-0.164051" />
-				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
-				<param name="mode" value="bus" />
-			</parameterset>
-
 			<parameterset type="modeParams" >
 				<param name="constant" value="0.0" />
 				<param name="dailyMonetaryConstant" value="0.0" />
