@@ -42,6 +42,20 @@ target = {
     "ride": 0.059607
 }
 
+# TODO perhaps this can/should be moved to the matsim python package
+class PersonASCCalibrator(ASCCalibrator):
+    """Apply ASC updates only to the person scoring set."""
+
+    def update_config(self, study, trial, prefix, config):
+        sets = config.setdefault("scoring", {}).setdefault("scoringParameters", [])
+        person = next((s for s in sets if s["subpopulation"] == "person"), None)
+        if person is None:
+            person = {"subpopulation": "person", "modeParams": []}
+            sets.append(person)
+        person.setdefault("modeParams", [])
+        scoped = {"scoring": {"scoringParameters": [person]}}
+        super().update_config(study, trial, prefix, scoped)
+
 
 def capped_rate(learning_rate, max_step):
     """Learning rate for the calibrator: constant, but scaled down so that no constant moves by more than max_step.
@@ -67,7 +81,7 @@ def parse_constants(s):
 
 
 def filter_persons(persons):
-    df = persons[persons.person.str.startswith("berlin")]
+    df = persons[(persons.subpopulation == "person") & persons.person.str.startswith("berlin")]
     print("Filtered %s persons" % len(df))
     return df
 
@@ -163,8 +177,8 @@ def main():
 
     study, obj = create_calibration(
         args.study_name,
-        ASCCalibrator(modes, args.initial, target, fixed_mode=fixed_mode,
-                      lr=capped_rate(args.lr, args.max_step)),
+        PersonASCCalibrator(modes, args.initial, target, fixed_mode=fixed_mode,
+                            lr=capped_rate(args.lr, args.max_step)),
         jar,
         config,
         args=args.args,
