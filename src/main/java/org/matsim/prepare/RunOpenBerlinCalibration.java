@@ -200,7 +200,7 @@ public class RunOpenBerlinCalibration extends MATSimApplication {
 			.setBeelineDistanceFactor(1.3)
 			.setTeleportedModeSpeed(8.3)
 		);
-		config.routing().addTeleportedModeParams(new RoutingConfigGroup.TeleportedModeParams("freight")
+		config.routing().addTeleportedModeParams(new RoutingConfigGroup.TeleportedModeParams(SUBPOP_FREIGHT)
 			.setBeelineDistanceFactor(1.3)
 			.setTeleportedModeSpeed(8.3)
 		);
@@ -209,7 +209,7 @@ public class RunOpenBerlinCalibration extends MATSimApplication {
 		ConfigUtils.addOrGetModule(config, DSimConfigGroup.class).setNetworkModes(Set.of(TransportMode.car));
 
 		// Required for all calibration strategies
-		for (String subpopulation : List.of("person", "commercialPersonTraffic", "commercialPersonTraffic_service", "goodsTraffic")) {
+		for (String subpopulation : List.of(SUBPOP_PERSON, SUBPOP_COM_PERSON, SUBPOP_COM_PERSON_SERVICE, SUBPOP_GOODS)) {
 			config.replanning().addStrategySettings(
 				new ReplanningConfigGroup.StrategySettings()
 					.setStrategyName(DefaultPlanStrategiesModule.DefaultSelector.ChangeExpBeta)
@@ -219,7 +219,7 @@ public class RunOpenBerlinCalibration extends MATSimApplication {
 		}
 
 		// Re-route for all populations
-		for (String subpopulation : List.of("person", "commercialPersonTraffic", "commercialPersonTraffic_service", "goodsTraffic")) {
+		for (String subpopulation : List.of(SUBPOP_PERSON, SUBPOP_COM_PERSON, SUBPOP_COM_PERSON_SERVICE, SUBPOP_GOODS)) {
 			config.replanning().addStrategySettings(new ReplanningConfigGroup.StrategySettings()
 				.setStrategyName(DefaultPlanStrategiesModule.DefaultStrategy.ReRoute)
 				.setWeight(0.1)
@@ -319,7 +319,7 @@ public class RunOpenBerlinCalibration extends MATSimApplication {
 	 */
 	static void replicateCarDrivingNonPersons(Population population, int factor) {
 		List<? extends Person> drivers = population.getPersons().values().stream()
-			.filter(p -> !"person".equals(PopulationUtils.getSubpopulation(p)))
+			.filter(p -> !SUBPOP_PERSON.equals(PopulationUtils.getSubpopulation(p)))
 			.filter(p -> TripStructureUtils.getLegs(p.getSelectedPlan()).stream().anyMatch(l -> TransportMode.car.equals(l.getMode())))
 			.toList();
 
