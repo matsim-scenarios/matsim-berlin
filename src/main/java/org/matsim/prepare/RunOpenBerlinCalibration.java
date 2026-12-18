@@ -159,7 +159,7 @@ public class RunOpenBerlinCalibration extends MATSimApplication {
 		config.plans().setInputFile(populationPath.toString());
 		config.controller().setRunId("cadyts");
 		config.scoring().setWriteExperiencedPlans(true);
-		for (String subpopulation : List.of(SUBPOP_PERSON, SUBPOP_FREIGHT, SUBPOP_GOODS, SUBPOP_COM_PERSON, SUBPOP_COM_PERSON_SERVICE)) {
+		for (String subpopulation : List.of(SUBPOP_PERSON, SUBPOP_LONG_DISTANCE_FREIGHT, SUBPOP_GOODS, SUBPOP_COM_PERSON, SUBPOP_COM_PERSON_SERVICE)) {
 			Activities.addScoringParams(config, true, withOpeningTimes, subpopulation);
 		}
 
@@ -200,7 +200,7 @@ public class RunOpenBerlinCalibration extends MATSimApplication {
 			.setBeelineDistanceFactor(1.3)
 			.setTeleportedModeSpeed(8.3)
 		);
-		config.routing().addTeleportedModeParams(new RoutingConfigGroup.TeleportedModeParams(SUBPOP_FREIGHT)
+		config.routing().addTeleportedModeParams(new RoutingConfigGroup.TeleportedModeParams("freight")
 			.setBeelineDistanceFactor(1.3)
 			.setTeleportedModeSpeed(8.3)
 		);

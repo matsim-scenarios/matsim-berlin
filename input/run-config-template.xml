@@ -184,7 +184,7 @@
 				     prepare draw-mode-constant-variations; they are not used. -->
 				<param name="variationsOf" value="" />
 
-				<param name="excludeSubpopulations" value="commercialPersonTraffic,commercialPersonTraffic_service,freight,goodsTraffic"/>
+				<param name="excludeSubpopulations" value="commercialPersonTraffic,commercialPersonTraffic_service,longDistanceFreight,goodsTraffic"/>
 			</parameterset>
 
 			<!-- The mode constants are v7.2-pre-2.1's, calibrated at 1 %. Every calibration run overwrites
@@ -259,9 +259,9 @@
 			</parameterset>
 		</parameterset>
 
-		<!-- Scoring parameters for freight. -->
+		<!-- Scoring parameters for longDistanceFreight. -->
 		<parameterset type="scoringParameters">
-			<param name="subpopulation" value="freight"/>
+			<param name="subpopulation" value="longDistanceFreight"/>
 			<!-- Explicit waiting utility for a subpopulation without PT mode parameters. -->
 			<param name="waitingPt" value="0.0"/>
 

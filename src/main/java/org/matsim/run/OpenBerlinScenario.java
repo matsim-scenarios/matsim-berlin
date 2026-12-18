@@ -80,11 +80,10 @@ public class OpenBerlinScenario extends MATSimApplication {
 //		one (other subpopulations, populations that encode the typical duration in the activity type) use the type's.
 		config.scoring().setTypicalDurationSource(ScoringConfigGroup.TypicalDurationSource.personAttribute);
 
-		for (String subpopulation : List.of(SUBPOP_PERSON, SUBPOP_FREIGHT,  SUBPOP_GOODS, SUBPOP_COM_PERSON, SUBPOP_COM_PERSON_SERVICE)) {
+		for (String subpopulation : List.of(SUBPOP_PERSON, SUBPOP_LONG_DISTANCE_FREIGHT, SUBPOP_GOODS, SUBPOP_COM_PERSON, SUBPOP_COM_PERSON_SERVICE)) {
 
 			Activities.addScoringParams(config, true, withOpeningTimes, subpopulation);
 
-			// upstream german wide freight uses SUBPOP_FREIGHT but should use SUBPOP_LONG_DISTANCE_FREIGHT medium-term
 			// upstream small scale commercial traffic uses SUBPOP_GOODS
 			config.replanning().addStrategySettings(
 				new StrategySettings()
@@ -199,9 +198,7 @@ public class OpenBerlinScenario extends MATSimApplication {
 				addTravelTimeBinding(TransportMode.ride).to(carTravelTime());
 				addTravelDisutilityFactoryBinding(TransportMode.ride).to(carTravelDisutilityFactoryKey());
 
-				// this is not "freight" the subpopulation but "freight" the mode,
-				// which is used by the upstream germany-wide freight plans, so it has
-				// to be changed there if this is not desired.
+				// The longDistanceFreight subpopulation uses the freight leg mode and truck routing.
 				// small scale commercial traffic uses "car" and "truck"
 				addTravelTimeBinding("freight").to(Key.get(TravelTime.class, Names.named(TransportMode.truck)));
 				addTravelDisutilityFactoryBinding("freight").to(Key.get(TravelDisutilityFactory.class, Names.named(TransportMode.truck)));

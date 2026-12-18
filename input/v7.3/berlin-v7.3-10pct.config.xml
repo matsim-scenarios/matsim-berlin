@@ -176,15 +176,15 @@
 			</parameterset>
 			<parameterset type="tasteVariations" >
 				<!-- List of subpopulations for which no variations will be applied. -->
-				<param name="excludeSubpopulations" value="commercialPersonTraffic, commercialPersonTraffic_service, freight, goodsTraffic" />
+				<param name="excludeSubpopulations" value="commercialPersonTraffic, commercialPersonTraffic_service, longDistanceFreight, goodsTraffic" />
 				<!-- Exponent for income dependent scoring. Exponent for (average_income / personal_income) ** x. Default is x=0, which disables it. -->
 				<param name="incomeExponent" value="0.6" />
 			</parameterset>
 		</parameterset>
 
-		<!-- Scoring parameters for freight. -->
+		<!-- Scoring parameters for longDistanceFreight. -->
 		<parameterset type="scoringParameters" >
-			<param name="subpopulation" value="freight" />
+			<param name="subpopulation" value="longDistanceFreight" />
 			<param name="waitingPt" value="0.0" />
 			<parameterset type="modeParams" >
 				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />

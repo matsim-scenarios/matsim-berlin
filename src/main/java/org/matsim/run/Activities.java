@@ -137,6 +137,6 @@ public enum Activities {
 	}
 
 	private static boolean isLongDistanceFreightSubpopulation(String subpopulation) {
-		return SUBPOP_FREIGHT.equals(subpopulation) || SUBPOP_LONG_DISTANCE_FREIGHT.equals(subpopulation);
+		return SUBPOP_LONG_DISTANCE_FREIGHT.equals(subpopulation);
 	}
 }

@@ -184,9 +184,9 @@
 			</parameterset>
 		</parameterset>
 
-		<!-- Scoring parameters for freight. -->
+		<!-- Scoring parameters for longDistanceFreight. -->
 		<parameterset type="scoringParameters">
-			<param name="subpopulation" value="freight"/>
+			<param name="subpopulation" value="longDistanceFreight"/>
 			<!-- Explicit waiting utility for a subpopulation without PT mode parameters. -->
 			<param name="waitingPt" value="0.0"/>
 

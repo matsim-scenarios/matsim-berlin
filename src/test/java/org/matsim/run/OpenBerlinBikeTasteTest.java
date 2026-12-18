@@ -29,7 +29,7 @@ class OpenBerlinBikeTasteTest {
 		var taste = params.getOCreateTasteVariationsParams();
 		if (variationsPreviouslyEnabled) taste.setVariationsOf(Set.of(Type.constant));
 		taste.setIncomeExponent(0.6);
-		taste.setExcludeSubpopulations(Set.of(SubpopulationDefaultNames.SUBPOP_FREIGHT));
+		taste.setExcludeSubpopulations(Set.of(SubpopulationDefaultNames.SUBPOP_LONG_DISTANCE_FREIGHT));
 
 		var scenario = ScenarioUtils.createScenario(config);
 		var population = scenario.getPopulation();
@@ -39,7 +39,7 @@ class OpenBerlinBikeTasteTest {
 		PersonUtils.setModeTasteVariations(person, Map.of("bike", Map.of(Type.constant, 0.3), "car", Map.of(Type.constant, 2.0)));
 		population.addPerson(person);
 		var truck = population.getFactory().createPerson(Id.createPersonId("truck"));
-		PopulationUtils.putSubpopulation(truck, SubpopulationDefaultNames.SUBPOP_FREIGHT);
+		PopulationUtils.putSubpopulation(truck, SubpopulationDefaultNames.SUBPOP_LONG_DISTANCE_FREIGHT);
 		population.addPerson(truck);
 
 		new OpenBerlinScenario().prepareScenario(scenario);
