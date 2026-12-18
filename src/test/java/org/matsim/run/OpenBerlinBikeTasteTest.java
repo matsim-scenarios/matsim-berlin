@@ -3,6 +3,7 @@ package org.matsim.run;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.matsim.api.core.v01.Id;
+import org.matsim.contrib.common.conventions.vsp.SubpopulationDefaultNames;
 import org.matsim.core.config.ConfigUtils;
 import org.matsim.core.population.PersonUtils;
 import org.matsim.core.population.PopulationUtils;
@@ -22,23 +23,23 @@ class OpenBerlinBikeTasteTest {
 	void replacesExistingDrawsWithBikeCalibration(boolean variationsPreviouslyEnabled) {
 		var config = ConfigUtils.createConfig();
 		config.global().setRandomSeed(1234);
-		var params = config.scoring().getScoringParametersOrDefault("person");
+		var params = config.scoring().getScoringParametersOrDefault(SubpopulationDefaultNames.SUBPOP_PERSON);
 		params.getOrCreateModeParams("bike").setConstant(-1.5);
 		params.getOrCreateModeParams("car").setConstant(-1.0);
 		var taste = params.getOCreateTasteVariationsParams();
 		if (variationsPreviouslyEnabled) taste.setVariationsOf(Set.of(Type.constant));
 		taste.setIncomeExponent(0.6);
-		taste.setExcludeSubpopulations(Set.of("freight"));
+		taste.setExcludeSubpopulations(Set.of(SubpopulationDefaultNames.SUBPOP_FREIGHT));
 
 		var scenario = ScenarioUtils.createScenario(config);
 		var population = scenario.getPopulation();
 		var person = population.getFactory().createPerson(Id.createPersonId("person-0"));
-		PopulationUtils.putSubpopulation(person, "person");
+		PopulationUtils.putSubpopulation(person, SubpopulationDefaultNames.SUBPOP_PERSON);
 		PersonUtils.setIncome(person, 2000);
 		PersonUtils.setModeTasteVariations(person, Map.of("bike", Map.of(Type.constant, 0.3), "car", Map.of(Type.constant, 2.0)));
 		population.addPerson(person);
 		var truck = population.getFactory().createPerson(Id.createPersonId("truck"));
-		PopulationUtils.putSubpopulation(truck, "freight");
+		PopulationUtils.putSubpopulation(truck, SubpopulationDefaultNames.SUBPOP_FREIGHT);
 		population.addPerson(truck);
 
 		new OpenBerlinScenario().prepareScenario(scenario);
