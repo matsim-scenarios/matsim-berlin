@@ -196,14 +196,12 @@ public class RunOpenBerlinCalibration extends MATSimApplication {
 			.setBeelineDistanceFactor(1.3)
 			.setTeleportedModeSpeed(3.1388889)
 		);
-		config.routing().addTeleportedModeParams(new RoutingConfigGroup.TeleportedModeParams(TransportMode.truck)
-			.setBeelineDistanceFactor(1.3)
-			.setTeleportedModeSpeed(8.3)
-		);
-		config.routing().addTeleportedModeParams(new RoutingConfigGroup.TeleportedModeParams(SUBPOP_FREIGHT)
-			.setBeelineDistanceFactor(1.3)
-			.setTeleportedModeSpeed(8.3)
-		);
+		for (String mode : Set.of("truck8t", "truck18t", "truck40t")) {
+			config.routing().addTeleportedModeParams(new RoutingConfigGroup.TeleportedModeParams(mode)
+				.setBeelineDistanceFactor(1.3)
+				.setTeleportedModeSpeed(8.3)
+			);
+		}
 
 		config.qsim().setMainModes(List.of(TransportMode.car));
 		ConfigUtils.addOrGetModule(config, DSimConfigGroup.class).setNetworkModes(Set.of(TransportMode.car));
@@ -257,7 +255,6 @@ public class RunOpenBerlinCalibration extends MATSimApplication {
 
 	@Override
 	protected void prepareScenario(Scenario scenario) {
-
 		for (Person person : scenario.getPopulation().getPersons().values()) {
 			for (int i = 0; i < person.getPlans().size(); i++) {
 				person.getPlans().get(i).setType(String.valueOf(i));
@@ -284,8 +281,7 @@ public class RunOpenBerlinCalibration extends MATSimApplication {
 
 					// Already car, nothing to do
 					if (Objects.equals(mode, TransportMode.car) ||
-						Objects.equals(mode, TransportMode.truck) ||
-						Objects.equals(mode, "freight"))
+						Set.of("truck8t", "truck18t", "truck40t").contains(mode))
 						continue;
 
 					double dist = CoordUtils.calcEuclideanDistance(getCoord(scenario, trip.getOriginActivity()), getCoord(scenario, trip.getDestinationActivity()));

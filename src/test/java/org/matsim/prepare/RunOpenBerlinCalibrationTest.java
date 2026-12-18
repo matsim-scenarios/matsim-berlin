@@ -24,12 +24,14 @@ public class RunOpenBerlinCalibrationTest {
 		van.setSelectedPlan(van.getPlans().get(1));
 		van.getAttributes().putAttribute("vehicleTypes", "vwCaddy");
 		van.getAttributes().putAttribute("vehicles", "van_vehicle");
-		addAgent(population, "truck", "goodsTraffic", "truck", 2);
-		addAgent(population, "longHaul", "freight", "freight", 1);
+		addAgent(population, "light", "goodsTraffic", "truck8t", 2);
+		addAgent(population, "medium", "goodsTraffic", "truck18t", 2);
+		addAgent(population, "heavy", "goodsTraffic", "truck40t", 2);
+		addAgent(population, "longHaul", "freight", "truck40t", 1);
 
 		RunOpenBerlinCalibration.replicateCarDrivingNonPersons(population, 5);
 
-		assertThat(population.getPersons()).hasSize(4 + 4);
+		assertThat(population.getPersons()).hasSize(6 + 4);
 
 		for (int k = 1; k < 5; k++) {
 			Person copy = population.getPersons().get(Id.createPersonId("van_car_factor_" + k));

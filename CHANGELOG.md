@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. 
 
+### 7.3 (unreleased)
+- Split the truck mode into `truck8t`, `truck18t`, and `truck40t` throughout network preparation, commercial plans, routing, simulation, and scoring.
+- Map long-distance freight to `truck40t` and retain each commercial vehicle type's physical properties.
+- Generate new commercial traffic for v7.3 instead of reusing the v7.0 commercial plans.
+- Aggregate all three truck modes for comparison with the combined observed truck counts.
+
 ### 7.2 (unreleased)
 - Plan selection uses **ChangeExpBeta** (the MATSim default) again; the pseudo-random trip error term is disabled
 - Income is now sampled from the SrV2018 household net income class (column `SrV18_income_class`, classes 1..10 as in SrV variable V_EINK)

@@ -322,7 +322,7 @@ $(NETWORK_MATSIM): $(NETWORK_SUMO) | setup
 	$(JAVA_APP) prepare reproject-network\
 	 --input $@	--output $@\
 	 --input-crs $(CRS) --target-crs $(CRS)\
-	 --mode truck=freight\
+	 --mode 'truck=truck8t;truck18t;truck40t'
 
 	$(JAVA_APP) prepare apply-network-params freespeed capacity\
 	  --network $@ --output $@\
@@ -566,8 +566,7 @@ $(BERLIN_CADYTS_SELECTION): $(BERLIN_CADYTS_FINAL) | setup
 
 # The German wide freight population is a 25 % sample, so the extract is one too, which is what the
 # pipeline is built at. It is merged into the population below and downsampled together with it.
-# The leg mode has to be given: the scenario binds freight to the truck travel time and scores it with
-# its own mode params, but the tool's default became car with matsim-libs #4708.
+# Long-haul freight uses the 40 t mode; the tool's default became car with matsim-libs #4708.
 $(BERLIN_BRANDENBURG_LONGHAULFREIGHT): $(GERMAN_FREIGHT_25PCT) $(GERMAN_FREIGHT_NETWORK) $(AREA_SHP) | setup
 	$(JAVA_APP) prepare extract-freight-trips $<\
 	 --network $(word 2,$^)\
@@ -575,7 +574,7 @@ $(BERLIN_BRANDENBURG_LONGHAULFREIGHT): $(GERMAN_FREIGHT_25PCT) $(GERMAN_FREIGHT_
 	 --target-crs $(CRS)\
 	 --shp $(word 3,$^)\
 	 --cut-on-boundary\
-	 --legMode freight\
+	 --legMode truck40t\
 	 --output $@
 ifneq ($(PIPELINE_SIZE),0.25)
 # Only when the pipeline itself is built smaller: the name of the extract does not say 25pct, so
