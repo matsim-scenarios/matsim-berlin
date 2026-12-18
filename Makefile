@@ -576,6 +576,7 @@ $(BERLIN_BRANDENBURG_LONGHAULFREIGHT): $(GERMAN_FREIGHT_25PCT) $(GERMAN_FREIGHT_
 	 --shp $(word 3,$^)\
 	 --cut-on-boundary\
 	 --legMode freight\
+	 --subpopulation longDistanceFreight\
 	 --output $@
 ifneq ($(PIPELINE_SIZE),0.25)
 # Only when the pipeline itself is built smaller: the name of the extract does not say 25pct, so

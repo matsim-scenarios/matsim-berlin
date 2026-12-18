@@ -18,7 +18,7 @@ Currently, there are multiple versions of the MATSim Open Berlin model:
 
 ### 1pct, 3pct and 10pct scenarios (`input/v7.3`)
 
-These configs copy the sample-specific scoring values and input URLs from `input/v7.2-pre-3` into separate scoring parameter sets for `person`, `freight`, `goodsTraffic`, `commercialPersonTraffic`, and `commercialPersonTraffic_service`.
+These configs copy the sample-specific scoring values and input URLs from `input/v7.2-pre-3` into separate scoring parameter sets for `person`, `longDistanceFreight`, `goodsTraffic`, `commercialPersonTraffic`, and `commercialPersonTraffic_service`.
 Each set contains its own mode parameters; taste variations are configured only for `person`.
 The `bike`, `ride`, and `pt` mode parameters are also configured only for `person`.
 The code adds the applicable activity parameters and creates the default scoring set from `person` after adjusting the parameters.
