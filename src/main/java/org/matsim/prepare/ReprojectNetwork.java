@@ -13,6 +13,7 @@ import org.matsim.core.utils.geometry.CoordUtils;
 import picocli.CommandLine;
 
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -26,8 +27,8 @@ public class ReprojectNetwork implements MATSimAppCommand {
 	@CommandLine.Option(names = "--output", description = "Desired output path", required = true)
 	private Path output;
 
-	@CommandLine.Option(names = "--mode", description = "Remap existing modes in the network", required = false, split = ",")
-	private Map<String, String> remapModes;
+	@CommandLine.Option(names = "--mode", description = "Add modes to links allowing the source mode, e.g. truck=truck8t;truck18t;truck40t", split = ",")
+	private Map<String, String> remapModes = new HashMap<>();
 
 	@CommandLine.Mixin
 	private CrsOptions crs;
@@ -57,9 +58,9 @@ public class ReprojectNetwork implements MATSimAppCommand {
 				Set<String> modes = new HashSet<>(link.getAllowedModes());
 
 				// Only add mode without removing
-				remapModes.forEach((oldMode, newMode) -> {
+				remapModes.forEach((oldMode, newModes) -> {
 					if (modes.contains(oldMode)) {
-						modes.add(newMode);
+						modes.addAll(Set.of(newModes.split(";")));
 					}
 				});
 				link.setAllowedModes(modes);

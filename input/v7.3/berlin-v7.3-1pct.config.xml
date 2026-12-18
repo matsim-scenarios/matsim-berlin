@@ -26,7 +26,7 @@
 		<!-- End time of the simulation. Default: 24:00:00 -->
 		<param name="endTime" value="36:00:00" />
 		<!-- Modes which are simulated on the network. All other modes, expect pt will be teleported. Default: car -->
-		<param name="networkModes" value="car, freight, truck" />
+		<param name="networkModes" value="car,truck8t,truck18t,truck40t" />
 		<!-- Number of threads to use for execution. If <= 0, the number of available processors is used. -->
 		<param name="threads" value="16" />
 	</module>
@@ -68,7 +68,7 @@
 		<!-- default: FIFO; options: FIFO PassingQ SeepageQ -->
 		<param name="linkDynamics" value="PassingQ" />
 		<!-- [comma-separated list] Defines which modes are congested modes. Technically, these are the modes that the departure handler of the netsimengine handles.  Effective cell size, effective lane width, flow capacity factor, and storage capacity factor need to be set with diligence.  Need to be vehicular modes to make sense. -->
-		<param name="mainMode" value="car,truck,freight" />
+		<param name="mainMode" value="car,truck8t,truck18t,truck40t" />
 		<!-- Number of threads used for the QSim.  Note that this setting is independent from the "global" threads setting.  In contrast to earlier versions, the non-parallel special version is no longer there. -->
 		<param name="numberOfThreads" value="12" />
 		<param name="startTime" value="00:00:00" />
@@ -108,7 +108,7 @@
 		<!-- Some typical teleportation routing params are set by default, such as for walk and bike.  Setting this switch to "true" will clear them.  Note that this will also clear settings for helper modes such as for non_network_walk -->
 		<param name="clearDefaultTeleportedModeParams" value="true" />
 		<!-- All the modes for which the router is supposed to generate network routes (like car) -->
-		<param name="networkModes" value="car,truck,freight,ride,bike" />
+		<param name="networkModes" value="car,truck8t,truck18t,truck40t,ride,bike" />
 		<parameterset type="teleportedModeParameters" >
 			<param name="mode" value="walk" />
 			<!-- Speed for a teleported mode. Travel time = (<beeline distance> * beelineDistanceFactor) / teleportedModeSpeed. Insert a line like this for every such mode. -->
@@ -166,12 +166,17 @@
 			</parameterset>
 			<parameterset type="modeParams" >
 				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
-				<param name="mode" value="freight" />
+				<param name="mode" value="truck8t" />
 				<param name="monetaryDistanceRate" value="-4.0E-4" />
 			</parameterset>
 			<parameterset type="modeParams" >
 				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
-				<param name="mode" value="truck" />
+				<param name="mode" value="truck18t" />
+				<param name="monetaryDistanceRate" value="-4.0E-4" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="mode" value="truck40t" />
 				<param name="monetaryDistanceRate" value="-4.0E-4" />
 			</parameterset>
 			<parameterset type="tasteVariations" >
@@ -192,7 +197,7 @@
 			</parameterset>
 			<parameterset type="modeParams" >
 				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
-				<param name="mode" value="freight" />
+				<param name="mode" value="truck40t" />
 				<param name="monetaryDistanceRate" value="-4.0E-4" />
 			</parameterset>
 		</parameterset>
@@ -218,7 +223,17 @@
 			</parameterset>
 			<parameterset type="modeParams" >
 				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
-				<param name="mode" value="truck" />
+				<param name="mode" value="truck8t" />
+				<param name="monetaryDistanceRate" value="-4.0E-4" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="mode" value="truck18t" />
+				<param name="monetaryDistanceRate" value="-4.0E-4" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="mode" value="truck40t" />
 				<param name="monetaryDistanceRate" value="-4.0E-4" />
 			</parameterset>
 		</parameterset>
@@ -244,7 +259,17 @@
 			</parameterset>
 			<parameterset type="modeParams" >
 				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
-				<param name="mode" value="truck" />
+				<param name="mode" value="truck8t" />
+				<param name="monetaryDistanceRate" value="-4.0E-4" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="mode" value="truck18t" />
+				<param name="monetaryDistanceRate" value="-4.0E-4" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="mode" value="truck40t" />
 				<param name="monetaryDistanceRate" value="-4.0E-4" />
 			</parameterset>
 		</parameterset>
@@ -270,7 +295,17 @@
 			</parameterset>
 			<parameterset type="modeParams" >
 				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
-				<param name="mode" value="truck" />
+				<param name="mode" value="truck8t" />
+				<param name="monetaryDistanceRate" value="-4.0E-4" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="mode" value="truck18t" />
+				<param name="monetaryDistanceRate" value="-4.0E-4" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="mode" value="truck40t" />
 				<param name="monetaryDistanceRate" value="-4.0E-4" />
 			</parameterset>
 		</parameterset>
@@ -317,7 +352,7 @@
 	</module>
 	<module name="travelTimeCalculator" >
 		<!-- (only for backwards compatibility; only used if filterModes==true)  Transport modes that will be respected by the travel time collector. 'car' is default which includes also buses from the pt simulation module. -->
-		<param name="analyzedModes" value="car,truck" />
+		<param name="analyzedModes" value="car,truck8t,truck18t,truck40t" />
 	</module>
 	<module name="vehicles" >
 		<param name="vehiclesFile" value="https://svn.vsp.tu-berlin.de/repos/shared-svn/matsim/scenarios/countries/de/berlin/berlin-v7.2-pre-3/output/berlin-v7.2-pre-3-vehicleTypes.xml" />
