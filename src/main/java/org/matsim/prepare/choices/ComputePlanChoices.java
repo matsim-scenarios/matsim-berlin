@@ -18,6 +18,7 @@ import org.matsim.application.options.ScenarioOptions;
 import org.matsim.core.config.Config;
 import org.matsim.core.config.ConfigUtils;
 import org.matsim.core.config.groups.PlansConfigGroup;
+import org.matsim.core.config.groups.ScoringConfigGroup;
 import org.matsim.core.controler.Controler;
 import org.matsim.core.controler.OutputDirectoryHierarchy;
 import org.matsim.core.population.PersonUtils;
@@ -44,6 +45,8 @@ import java.util.*;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
+
+import static org.matsim.contrib.common.conventions.vsp.SubpopulationDefaultNames.SUBPOP_PERSON;
 
 
 @CommandLine.Command(
@@ -119,13 +122,13 @@ public class ComputePlanChoices implements MATSimAppCommand, PersonAlgorithm {
 		sw.setDefaultDashboards(SimWrapperConfigGroup.DefaultDashboardsMode.disabled);
 
 		if (timeUtil) {
-			// All utilities except travel time become zero
-			config.scoring().setMarginalUtlOfWaitingPt_utils_hr(0);
-			config.scoring().setUtilityOfLineSwitch(0);
-
-			config.scoring().getModes().values().forEach(m -> {
+			// TODO: Is it appropriate to limit this scoring reset to person and exclude commercial traffic?
+			ScoringConfigGroup.ScoringParameterSet scoring = config.scoring().getAllScoringParameterSetsPerSubpopulation().get(SUBPOP_PERSON);
+			scoring.setMarginalUtlOfWaitingPt_utils_hr(0.);
+			scoring.setUtilityOfLineSwitch(0);
+			scoring.getModeParams().values().forEach(m -> {
 				// Only time goes into the score
-				m.setMarginalUtilityOfTraveling(-config.scoring().getPerforming_utils_hr());
+				m.setMarginalUtilityOfTraveling(-scoring.getPerforming_utils_hr());
 				m.setConstant(0);
 				m.setMarginalUtilityOfDistance(0);
 				m.setDailyMonetaryConstant(0);

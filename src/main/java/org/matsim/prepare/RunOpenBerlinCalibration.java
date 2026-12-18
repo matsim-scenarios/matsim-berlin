@@ -71,6 +71,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
+import static org.matsim.contrib.common.conventions.vsp.SubpopulationDefaultNames.*;
+
 /**
  * This scenario class is used for run a MATSim scenario in various stages of the calibration process.
  */
@@ -157,8 +159,9 @@ public class RunOpenBerlinCalibration extends MATSimApplication {
 		config.plans().setInputFile(populationPath.toString());
 		config.controller().setRunId("cadyts");
 		config.scoring().setWriteExperiencedPlans(true);
-
-		Activities.addScoringParams(config, false, withOpeningTimes);
+		for (String subpopulation : List.of(SUBPOP_PERSON, SUBPOP_FREIGHT, SUBPOP_GOODS, SUBPOP_COM_PERSON, SUBPOP_COM_PERSON_SERVICE)) {
+			Activities.addScoringParams(config, true, withOpeningTimes, subpopulation);
+		}
 
 		config.replanningAnnealer().setActivateAnnealingModule(false);
 		config.replanning().setFractionOfIterationsToDisableInnovation(0.7);
@@ -197,7 +200,7 @@ public class RunOpenBerlinCalibration extends MATSimApplication {
 			.setBeelineDistanceFactor(1.3)
 			.setTeleportedModeSpeed(8.3)
 		);
-		config.routing().addTeleportedModeParams(new RoutingConfigGroup.TeleportedModeParams("freight")
+		config.routing().addTeleportedModeParams(new RoutingConfigGroup.TeleportedModeParams(SUBPOP_FREIGHT)
 			.setBeelineDistanceFactor(1.3)
 			.setTeleportedModeSpeed(8.3)
 		);
@@ -206,7 +209,7 @@ public class RunOpenBerlinCalibration extends MATSimApplication {
 		ConfigUtils.addOrGetModule(config, DSimConfigGroup.class).setNetworkModes(Set.of(TransportMode.car));
 
 		// Required for all calibration strategies
-		for (String subpopulation : List.of("person", "commercialPersonTraffic", "commercialPersonTraffic_service", "goodsTraffic")) {
+		for (String subpopulation : List.of(SUBPOP_PERSON, SUBPOP_COM_PERSON, SUBPOP_COM_PERSON_SERVICE, SUBPOP_GOODS)) {
 			config.replanning().addStrategySettings(
 				new ReplanningConfigGroup.StrategySettings()
 					.setStrategyName(DefaultPlanStrategiesModule.DefaultSelector.ChangeExpBeta)
@@ -216,7 +219,7 @@ public class RunOpenBerlinCalibration extends MATSimApplication {
 		}
 
 		// Re-route for all populations
-		for (String subpopulation : List.of("person", "commercialPersonTraffic", "commercialPersonTraffic_service", "goodsTraffic")) {
+		for (String subpopulation : List.of(SUBPOP_PERSON, SUBPOP_COM_PERSON, SUBPOP_COM_PERSON_SERVICE, SUBPOP_GOODS)) {
 			config.replanning().addStrategySettings(new ReplanningConfigGroup.StrategySettings()
 				.setStrategyName(DefaultPlanStrategiesModule.DefaultStrategy.ReRoute)
 				.setWeight(0.1)
@@ -225,15 +228,16 @@ public class RunOpenBerlinCalibration extends MATSimApplication {
 		}
 
 		// Agents should generally use the faster routes, this is without any mode choice
-		config.scoring().getModes().values().forEach(m -> {
-			// Only time goes into the score
-			m.setMarginalUtilityOfTraveling(-config.scoring().getPerforming_utils_hr());
-			m.setConstant(0);
-			m.setMarginalUtilityOfDistance(0);
-			m.setDailyMonetaryConstant(0);
-			m.setDailyUtilityConstant(0);
-			m.setMonetaryDistanceRate(0);
-		});
+		config.scoring().getAllScoringParameterSetsPerSubpopulation().values().forEach(scoring ->
+			scoring.getModeParams().values().forEach(m -> {
+				// Only time goes into the score
+				m.setMarginalUtilityOfTraveling(-scoring.getPerforming_utils_hr());
+				m.setConstant(0);
+				m.setMarginalUtilityOfDistance(0);
+				m.setDailyMonetaryConstant(0);
+				m.setDailyUtilityConstant(0);
+				m.setMonetaryDistanceRate(0);
+			}));
 
 		config.controller().setRunId("cadyts");
 		config.controller().setOutputDirectory("./output/cadyts-" + scaleFactor);
@@ -246,6 +250,7 @@ public class RunOpenBerlinCalibration extends MATSimApplication {
 		// Reduce number of threads, to reduce memory usage
 		config.global().setNumberOfThreads(Math.min(12, config.global().getNumberOfThreads()));
 		config.qsim().setNumberOfThreads(Math.min(12, config.qsim().getNumberOfThreads()));
+		config.scoring().setScoringParametersAsDefaultSubpopulation(SUBPOP_PERSON);
 
 		return config;
 	}
@@ -314,7 +319,7 @@ public class RunOpenBerlinCalibration extends MATSimApplication {
 	 */
 	static void replicateCarDrivingNonPersons(Population population, int factor) {
 		List<? extends Person> drivers = population.getPersons().values().stream()
-			.filter(p -> !"person".equals(PopulationUtils.getSubpopulation(p)))
+			.filter(p -> !SUBPOP_PERSON.equals(PopulationUtils.getSubpopulation(p)))
 			.filter(p -> TripStructureUtils.getLegs(p.getSelectedPlan()).stream().anyMatch(l -> TransportMode.car.equals(l.getMode())))
 			.toList();
 

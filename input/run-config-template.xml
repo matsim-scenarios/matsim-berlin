@@ -167,7 +167,9 @@
 		<param name="writeExperiencedPlans" value="true"/>
 		<param name="pathSizeLogitBeta" value="0"/>
 
+		<!-- Scoring parameters for person. -->
 		<parameterset type="scoringParameters">
+			<param name="subpopulation" value="person"/>
 
 			<!-- v6.4's scoring, reimplemented on the current code. -->
 			<param name="marginalUtilityOfMoney" value="1"/>
@@ -246,6 +248,177 @@
 				<param name="monetaryDistanceRate" value="-4.0E-4" />
 				<param name="mode" value="freight" />
 			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="constant" value="0.0" />
+				<param name="dailyMonetaryConstant" value="0.0" />
+				<param name="dailyUtilityConstant" value="0.0" />
+				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="monetaryDistanceRate" value="-4.0E-4" />
+				<param name="mode" value="truck" />
+			</parameterset>
+		</parameterset>
+
+		<!-- Scoring parameters for freight. -->
+		<parameterset type="scoringParameters">
+			<param name="subpopulation" value="freight"/>
+			<!-- Explicit waiting utility for a subpopulation without PT mode parameters. -->
+			<param name="waitingPt" value="0.0"/>
+
+			<!-- v6.4's scoring, reimplemented on the current code. -->
+			<param name="marginalUtilityOfMoney" value="1"/>
+			<param name="performing" value="6"/>
+			<param name="utilityOfLineSwitch" value="-1"/>
+
+
+			<parameterset type="modeParams">
+				<param name="constant" value="0.0" />
+				<param name="dailyMonetaryConstant" value="0.0" />
+				<param name="dailyUtilityConstant" value="0.0" />
+				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="monetaryDistanceRate" value="0.0" />
+				<param name="mode" value="walk" />
+			</parameterset>
+
+			<parameterset type="modeParams" >
+				<param name="constant" value="0.0" />
+				<param name="dailyMonetaryConstant" value="0.0" />
+				<param name="dailyUtilityConstant" value="0.0" />
+				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="monetaryDistanceRate" value="-4.0E-4" />
+				<param name="mode" value="freight" />
+			</parameterset>
+		</parameterset>
+
+		<!-- Scoring parameters for goodsTraffic. -->
+		<parameterset type="scoringParameters">
+			<param name="subpopulation" value="goodsTraffic"/>
+			<!-- Explicit waiting utility for a subpopulation without PT mode parameters. -->
+			<param name="waitingPt" value="0.0"/>
+
+			<!-- v6.4's scoring, reimplemented on the current code. -->
+			<param name="marginalUtilityOfMoney" value="1"/>
+			<param name="performing" value="6"/>
+			<param name="utilityOfLineSwitch" value="-1"/>
+
+
+			<!-- The mode constants are v7.2-pre-2.1's, calibrated at 1 %. Every calibration run overwrites
+			     them with the constants of its trial, and write-run-config replaces them with the calibrated
+			     ones. -->
+			<parameterset type="modeParams">
+				<param name="constant" value="0.44984080698638507" />
+				<param name="dailyMonetaryConstant" value="-5.0" />
+				<param name="dailyUtilityConstant" value="0" />
+				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<!-- only petrol price 2022, other cost components were excluded -->
+				<param name="monetaryDistanceRate" value="-1.49E-4" />
+				<param name="mode" value="car" />
+			</parameterset>
+			<parameterset type="modeParams">
+				<param name="constant" value="0.0" />
+				<param name="dailyMonetaryConstant" value="0.0" />
+				<param name="dailyUtilityConstant" value="0.0" />
+				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="monetaryDistanceRate" value="0.0" />
+				<param name="mode" value="walk" />
+			</parameterset>
+
+			<parameterset type="modeParams" >
+				<param name="constant" value="0.0" />
+				<param name="dailyMonetaryConstant" value="0.0" />
+				<param name="dailyUtilityConstant" value="0.0" />
+				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="monetaryDistanceRate" value="-4.0E-4" />
+				<param name="mode" value="truck" />
+			</parameterset>
+		</parameterset>
+
+		<!-- Scoring parameters for commercialPersonTraffic. -->
+		<parameterset type="scoringParameters">
+			<param name="subpopulation" value="commercialPersonTraffic"/>
+			<!-- Explicit waiting utility for a subpopulation without PT mode parameters. -->
+			<param name="waitingPt" value="0.0"/>
+
+			<!-- v6.4's scoring, reimplemented on the current code. -->
+			<param name="marginalUtilityOfMoney" value="1"/>
+			<param name="performing" value="6"/>
+			<param name="utilityOfLineSwitch" value="-1"/>
+
+
+			<!-- The mode constants are v7.2-pre-2.1's, calibrated at 1 %. Every calibration run overwrites
+			     them with the constants of its trial, and write-run-config replaces them with the calibrated
+			     ones. -->
+			<parameterset type="modeParams">
+				<param name="constant" value="0.44984080698638507" />
+				<param name="dailyMonetaryConstant" value="-5.0" />
+				<param name="dailyUtilityConstant" value="0" />
+				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<!-- only petrol price 2022, other cost components were excluded -->
+				<param name="monetaryDistanceRate" value="-1.49E-4" />
+				<param name="mode" value="car" />
+			</parameterset>
+			<parameterset type="modeParams">
+				<param name="constant" value="0.0" />
+				<param name="dailyMonetaryConstant" value="0.0" />
+				<param name="dailyUtilityConstant" value="0.0" />
+				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="monetaryDistanceRate" value="0.0" />
+				<param name="mode" value="walk" />
+			</parameterset>
+
+			<parameterset type="modeParams" >
+				<param name="constant" value="0.0" />
+				<param name="dailyMonetaryConstant" value="0.0" />
+				<param name="dailyUtilityConstant" value="0.0" />
+				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="monetaryDistanceRate" value="-4.0E-4" />
+				<param name="mode" value="truck" />
+			</parameterset>
+		</parameterset>
+
+		<!-- Scoring parameters for commercialPersonTraffic_service. -->
+		<parameterset type="scoringParameters">
+			<param name="subpopulation" value="commercialPersonTraffic_service"/>
+			<!-- Explicit waiting utility for a subpopulation without PT mode parameters. -->
+			<param name="waitingPt" value="0.0"/>
+
+			<!-- v6.4's scoring, reimplemented on the current code. -->
+			<param name="marginalUtilityOfMoney" value="1"/>
+			<param name="performing" value="6"/>
+			<param name="utilityOfLineSwitch" value="-1"/>
+
+
+			<!-- The mode constants are v7.2-pre-2.1's, calibrated at 1 %. Every calibration run overwrites
+			     them with the constants of its trial, and write-run-config replaces them with the calibrated
+			     ones. -->
+			<parameterset type="modeParams">
+				<param name="constant" value="0.44984080698638507" />
+				<param name="dailyMonetaryConstant" value="-5.0" />
+				<param name="dailyUtilityConstant" value="0" />
+				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<!-- only petrol price 2022, other cost components were excluded -->
+				<param name="monetaryDistanceRate" value="-1.49E-4" />
+				<param name="mode" value="car" />
+			</parameterset>
+			<parameterset type="modeParams">
+				<param name="constant" value="0.0" />
+				<param name="dailyMonetaryConstant" value="0.0" />
+				<param name="dailyUtilityConstant" value="0.0" />
+				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="monetaryDistanceRate" value="0.0" />
+				<param name="mode" value="walk" />
+			</parameterset>
+
 			<parameterset type="modeParams" >
 				<param name="constant" value="0.0" />
 				<param name="dailyMonetaryConstant" value="0.0" />
