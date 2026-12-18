@@ -22,7 +22,7 @@ public class OpenBerlinScenarioWrapperTest {
 			"needs " + HttpAuthentication.USER + " and " + HttpAuthentication.PASSWORD + " for the shared-svn inputs");
 
 		int code = MATSimApplication.execute(OpenBerlinScenario.class,
-			"--config", "input/v7.2-pre-3/berlin-v7.2-pre-3-1pct.config.xml",
+			"--config", "input/v7.3/berlin-v7.3-1pct.config.xml",
 			"--output", utils.getOutputDirectory(),
 			"--iterations", "2",
 			"--config:dsim.threads", "2",
