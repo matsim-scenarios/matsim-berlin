@@ -15,7 +15,6 @@ import org.matsim.application.MATSimApplication;
 import org.matsim.contrib.emissions.OsmHbefaMapping;
 import org.matsim.contrib.emissions.scenarioCheckers.Hbefa41ScenarioChecker;
 import org.matsim.contrib.emissions.utils.EmissionsConfigGroup;
-import org.matsim.contrib.vsp.scoring.RideScoringParamsFromCarParams;
 import org.matsim.core.config.Config;
 import org.matsim.core.config.ConfigUtils;
 import org.matsim.core.config.groups.*;
@@ -117,8 +116,17 @@ public class OpenBerlinScenario extends MATSimApplication {
 		);
 
 		// Overwrite ride scoring params with values derived from the v6.4 car parameters.
-		RideScoringParamsFromCarParams.setRideScoringParamsBasedOnCarParams(config.scoring(), 1.0);
-
+		// TODO this was originally done in RideScoringParamsFromCarParams.setRideScoringParamsBasedOnCarParams(config.scoring(), 1.0), but that method use no scoring parameters per subpopulation. Can be changed later.
+		Map<String, ScoringConfigGroup.ModeParams> modeParamsPerson = config.scoring().getModeParamsForSubpopulation(SUBPOP_PERSON);
+			ScoringConfigGroup.ModeParams ride = modeParamsPerson.get(TransportMode.ride);
+			if (ride != null) {
+				ScoringConfigGroup.ModeParams car = modeParamsPerson.get(TransportMode.car);
+				// RideScoringParamsFromCarParams with alpha = 1 for person subpopulation
+				ride.setDailyMonetaryConstant(0.0);
+				ride.setMonetaryDistanceRate(car.getMonetaryDistanceRate());
+				ride.setMarginalUtilityOfDistance(2.0 * car.getMarginalUtilityOfDistance());
+				ride.setMarginalUtilityOfTraveling(2.0 * car.getMarginalUtilityOfTraveling() - config.scoring().getScoringParametersOrDefault(SUBPOP_PERSON).getPerforming_utils_hr());
+			}
 		// Set to abort when subpops are used in config
 		config.vspExperimental().setVspDefaultsCheckingLevel(VspExperimentalConfigGroup.VspDefaultsCheckingLevel.warn);
 
