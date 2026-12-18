@@ -77,16 +77,15 @@ public class OpenBerlinScenario extends MATSimApplication {
 		// this is not accessible via xml
 		config.qsim().setUsingTravelTimeCheckInTeleportation(true);
 
-//		still registering the duration-binned types, so populations that predate per-activity typical durations keep
-//		scoring; for activities with their own typical duration, the type's is only a fallback.
-		Activities.addScoringParams(config, true, withOpeningTimes);
-
 //		score each activity against its own typical duration from the person's typicalDurations attribute; persons without
 //		one (other subpopulations, populations that encode the typical duration in the activity type) use the type's.
 		config.scoring().setTypicalDurationSource(ScoringConfigGroup.TypicalDurationSource.personAttribute);
 
-		for (String subpopulation : List.of( SUBPOP_PERSON, SUBPOP_FREIGHT,  SUBPOP_GOODS, SUBPOP_COM_PERSON, SUBPOP_COM_PERSON_SERVICE )) {
-    		// upstream german wide freight uses SUBPOP_FREIGHT but should use SUBPOP_LONG_DISTANCE_FREIGHT medium-term
+		for (String subpopulation : List.of(SUBPOP_PERSON, SUBPOP_FREIGHT,  SUBPOP_GOODS, SUBPOP_COM_PERSON, SUBPOP_COM_PERSON_SERVICE)) {
+
+			Activities.addScoringParams(config, true, withOpeningTimes, subpopulation);
+
+			// upstream german wide freight uses SUBPOP_FREIGHT but should use SUBPOP_LONG_DISTANCE_FREIGHT medium-term
 			// upstream small scale commercial traffic uses SUBPOP_GOODS
 			config.replanning().addStrategySettings(
 				new StrategySettings()
@@ -102,7 +101,6 @@ public class OpenBerlinScenario extends MATSimApplication {
 					.setSubpopulation(subpopulation)
 			);
 		}
-
 		// the following are only for the person subpopulation
 		config.replanning().addStrategySettings(
 			new ReplanningConfigGroup.StrategySettings()
@@ -127,6 +125,8 @@ public class OpenBerlinScenario extends MATSimApplication {
 		// add this here, otherwise the config-group can not materialize
 		ConfigUtils.addOrGetModule(config, EmissionsConfigGroup.class);
 		ConfigUtils.addOrGetModule(config, SimWrapperConfigGroup.class);
+
+		config.scoring().setScoringParametersAsDefaultSubpopulation(SUBPOP_PERSON);
 
 		return config;
 	}
