@@ -37,9 +37,15 @@ public class BerlinDashboardProvider implements DashboardProvider {
 			.addActivityType("leisure", List.of("leisure"), List.of(ActivityDashboard.Indicator.COUNTS), true, null)
 			.addActivityType("shopping", List.of("shop", "shop_daily"), List.of(ActivityDashboard.Indicator.COUNTS), true, null);
 
+		Dashboard commercialTraffic = Dashboard.customize(
+			new CommercialTrafficDashboard(config.global().getCoordinateSystem(), "commercialTourDurations_ref.csv",
+				"commercialTourDistances_ref.csv", "commercialActivityDurations_ref.csv").setGroupsOfSubpopulationsForCommercialAnalysis(
+				"commercialPersonTraffic=commercialPersonTraffic,commercialPersonTraffic_service;smallScaleGoodsTraffic=goodsTraffic")).context("commercial");
+
 		return List.of(
 			trips,
 			activities,
+			commercialTraffic,
 			new TravelTimeComparisonDashboard(ApplicationUtils.resolve(config.getContext(), "berlin-v" + OpenBerlinScenario.VERSION + "-routes-ref.csv.gz")),
 			new EmissionsDashboard(config.global().getCoordinateSystem()),
 			new NoiseDashboard(config.global().getCoordinateSystem()),
