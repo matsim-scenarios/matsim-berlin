@@ -84,7 +84,7 @@ import java.util.Set;
 	MergePlans.class, SplitActivityTypesDuration.class, CleanPopulation.class, CleanAttributes.class,
 	RescheduleLatePlans.class, SplitWrapAroundActivities.class, EncodeTypicalDurations.class, MoveTypicalDurationsToPerson.class, EndTimeToDuration.class,
 	GenerateSmallScaleCommercialTrafficDemand.class, CreateDataDistributionOfStructureData.class, LinkCapacityFromMeasurements.class,
-	SelectPlansFromIndex.class, ExtractPlanIndexFromType.class, AssignReferencePopulation.class, DrawModeConstantVariations.class,
+	SelectPlansFromIndex.class, ExtractPlanIndexFromType.class, AssignReferencePopulation.class,
 	ExtractRelevantFreightTrips.class, CheckCarAvailability.class, FixSubtourModes.class, ComputeTripChoices.class, ComputePlanChoices.class,
 	FilterOsmWays.class, MergeOsm.class, ApplyNetworkParams.class, SetCarAvailabilityByAge.class, EndlessCircleLineScheduleModifier.class,
 	WriteRunConfig.class

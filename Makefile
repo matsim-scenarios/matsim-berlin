@@ -62,10 +62,6 @@ TMP_DIR := ./tmp
 # scenario.simulationPeriodInDays, into the configs made from the templates, since preprocessing and the scoring
 # have to agree on where the day ends.
 SIM_PERIOD_DAYS ?= 1.125
-# Standard deviations of the person specific deviation from the mode constants, i.e. the random alternative specific
-# constants of the estimated mixed logit model. The mean is the constant in the config, which the ASC calibration
-# tunes. Walk is the reference mode, and the bus constant is fixed, so neither of them varies.
-MODE_CONSTANT_SIGMAS ?= car=1.506777,bike=0.879757,pt=1.737971,ride=2.861008
 # Multiplies the road capacity of the cadyts run on top of the sample size and the CAR_FACTOR copies of the car
 # drivers, at 25 %: 0.25 x 5 x 3.2 = 4.0. The counts are still compared at 1 / (0.25 x 5). With the 1.5 that
 # RunOpenBerlinCalibration defaults to, the run stays jammed through its 50 iterations (4.7 % of the agents stuck
@@ -618,13 +614,6 @@ $(BERLIN_BRANDENBURG_INITIAL_AFTER_CADYTS): $(FACILITIES_XML) $(NETWORK_MATSIM) 
 	$(JAVA_APP) prepare check-car-avail --input $@ --output $@ --mode walk
 
 	$(JAVA_APP) prepare fix-subtour-modes --input $@ --output $@ --coord-dist 100
-
-# draw each person's deviation from the mode constants once, here, so that the population carries the taste
-# distribution and every run that reads it scores the same person the same way. Before the freight merge, because
-# only the person subpopulation is scored with taste variations.
-	$(JAVA_APP) prepare draw-mode-constant-variations $@ --output $@\
-	 --seed 1\
-	 --sigma $(MODE_CONSTANT_SIGMAS)
 
 	$(JAVA_APP) prepare merge-populations $@ $(word 3,$^)\
 		--output $@

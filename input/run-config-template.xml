@@ -178,8 +178,7 @@
 				<!-- Exponent for income dependent scoring. Exponent for (global_income / personal_income) ** x. -->
 				<param name="incomeExponent" value="0.6" />
 
-				<!-- No per person parameters. The population still carries the constants drawn by
-				     prepare draw-mode-constant-variations; they are not used. -->
+				<!-- Empty here: the run class draws each person's bike constant offset and switches this to constant. -->
 				<param name="variationsOf" value="" />
 
 				<param name="excludeSubpopulations" value="commercialPersonTraffic,commercialPersonTraffic_service,freight,goodsTraffic"/>
