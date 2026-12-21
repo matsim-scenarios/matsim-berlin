@@ -208,7 +208,7 @@
 	<module name="counts">
 		<param name="inputCountsFile" value="https://svn.vsp.tu-berlin.de/repos/public-svn/matsim/scenarios/countries/de/berlin/berlin-v7.1/calibrated-10pct/output/berlin-v7.1-10pct.output_counts.xml.gz"/>
 		<!-- this was 0.1 in v7.0 10pct, should be 10 for 10pct in my understanding DR20260408 -->
-		<param name="countsScaleFactor" value="100"/>
+		<param name="countsScaleFactor" value="10"/>
 	</module>
 
 	<module name="replanningAnnealer">
