@@ -24,7 +24,7 @@
 	</module>
 	<module name="vehicles">
 		<!-- relative to this config file; same file the rest of the pipeline copies to $(VEHICLESFILE_OUT) -->
-		<param name="vehiclesFile" value="v7.0/berlin-v7.0-vehicleTypes.xml"/>
+		<param name="vehiclesFile" value="v7.3/berlin-v7.3-vehicleTypes.xml"/>
 	</module>
 	<module name="facilities">
 		<!-- the actual file is set to the generated commercial facilities via the pathToCommercialFacilities option -->
