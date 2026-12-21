@@ -4,38 +4,106 @@
 # speed factor is read from its filenames.
 
 suppressPackageStartupMessages({
-  library(tidyverse)
+  # Load only the tidyverse components used below. Installing the full
+  # tidyverse meta-package also pulls in optional graphics dependencies that
+  # may need unavailable system headers on the cluster.
+  library(dplyr)
+  library(ggplot2)
+  library(purrr)
+  library(readr)
+  library(stringr)
+  library(tibble)
+  library(tidyr)
   library(ggokabeito)
   library(patchwork)
 })
 # K is //sshfs.r/meinhardt@cluster-a.math.tu-berlin.de/net/ils/meinhardt/berlin-v6.4-bike-network-paper
-base_parent_dir <- "K:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-no-routes"
+# base_parent_dir <- "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-no-routes"
+# base_parent_dir <- "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-teleported-no-routes-speed-2.98"
+# base_parent_dir <- "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.0"
+# base_parent_dir <- "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.01"
+# base_parent_dir <- "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.1"
+# base_parent_dir <- "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.2"
+base_parent_dir <- "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.3"
 
 # Enter each desired policy run directory separately. The script searches only
 # inside these directories, so other output directories are not included.
 # K is //sshfs.r/meinhardt@cluster-a.math.tu-berlin.de/net/ils/meinhardt/berlin-v6.4-bike-network-paper
 policy_parent_dirs <- c(
-  # base-case-ctd-speed-factor-0.5
-  # bike-teleported-speed-factor-0.5
-  # qsim-pce-0.0-speed-factor-0.5
-  # qsim-pce-0.01-speed-factor-0.5
-  # qsim-pce-0.1-speed-factor-0.5
-  # qsim-pce-0.2-speed-factor-0.5
-  # qsim-pce-0.3-speed-factor-0.5
-  "base-case-ctd-speed-factor-0.5" = "K:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-0.5-no-initial-routes",
-  "base-case-ctd-speed-factor-0.6" = "K:/base-case-ctd/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-0.6-no-routes",
-  "base-case-ctd-speed-factor-0.7" = "K:/base-case-ctd/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-0.7-no-routes",
-  "base-case-ctd-speed-factor-0.8" = "K:/base-case-ctd/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-0.8-no-routes",
-  "base-case-ctd-speed-factor-0.9" = "K:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-0.9-no-initial-routes",
-  "base-case-ctd-speed-factor-1.1" = "K:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-1.1-no-routes",
-  "base-case-ctd-speed-factor-1.2" = "K:/base-case-ctd/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-1.2-no-routes",
-  "base-case-ctd-speed-factor-1.3" = "K:/base-case-ctd/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-1.3-no-routes",
-  "base-case-ctd-speed-factor-1.4" = "K:/base-case-ctd/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-1.4-no-routes",
-  "base-case-ctd-speed-factor-1.5" = "K:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-1.5-no-routes"
+  # "base-case-ctd-speed-factor-0.5" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-0.5-no-initial-routes",
+  # "base-case-ctd-speed-factor-0.6" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-0.6-no-routes",
+  # "base-case-ctd-speed-factor-0.7" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-0.7-no-routes",
+  # "base-case-ctd-speed-factor-0.8" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-0.8-no-routes",
+  # "base-case-ctd-speed-factor-0.9" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-0.9-no-initial-routes",
+  # "base-case-ctd-speed-factor-1.1" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-1.1-no-routes",
+  # "base-case-ctd-speed-factor-1.2" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-1.2-no-routes",
+  # "base-case-ctd-speed-factor-1.3" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-1.3-no-routes",
+  # "base-case-ctd-speed-factor-1.4" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-1.4-no-routes",
+  # "base-case-ctd-speed-factor-1.5" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-base-case-ctd-speed-factor-1.5-no-routes"
+  # "bike-teleported-speed-factor-0.5" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-teleported-speed-factor-0.5-no-routes-speed-2.98",
+  # "bike-teleported-speed-factor-0.6" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-teleported-speed-factor-0.6-no-routes-speed-2.98",
+  # "bike-teleported-speed-factor-0.7" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-teleported-speed-factor-0.7-no-routes-speed-2.98",
+  # "bike-teleported-speed-factor-0.8" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-teleported-speed-factor-0.8-no-routes-speed-2.98",
+  # "bike-teleported-speed-factor-0.9" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-teleported-speed-factor-0.9-no-routes-speed-2.98",
+  # "bike-teleported-speed-factor-1.1" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-teleported-speed-factor-1.1-no-routes-speed-2.98",
+  # "bike-teleported-speed-factor-1.2" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-teleported-speed-factor-1.2-no-routes-speed-2.98",
+  # "bike-teleported-speed-factor-1.3" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-teleported-speed-factor-1.3-no-routes-speed-2.98",
+  # "bike-teleported-speed-factor-1.4" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-teleported-speed-factor-1.4-no-routes-speed-2.98",
+  # "bike-teleported-speed-factor-1.5" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-teleported-speed-factor-1.5-no-routes-speed-2.98"
+  # "qsim-pce-0.0-speed-factor-0.5" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.0-speed-factor-0.5-no-routes",
+  # "qsim-pce-0.0-speed-factor-0.6" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.0-speed-factor-0.6-no-routes",
+  # "qsim-pce-0.0-speed-factor-0.7" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.0-speed-factor-0.7-no-routes",
+  # "qsim-pce-0.0-speed-factor-0.8" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.0-speed-factor-0.8-no-routes",
+  # "qsim-pce-0.0-speed-factor-0.9" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.0-speed-factor-0.9-no-routes",
+  # "qsim-pce-0.0-speed-factor-1.1" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.0-speed-factor-1.1-no-routes",
+  # "qsim-pce-0.0-speed-factor-1.2" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.0-speed-factor-1.2-no-routes",
+  # "qsim-pce-0.0-speed-factor-1.3" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.0-speed-factor-1.3-no-routes",
+  # "qsim-pce-0.0-speed-factor-1.4" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.0-speed-factor-1.4-no-routes",
+  # "qsim-pce-0.0-speed-factor-1.5" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.0-speed-factor-1.5-no-routes"
+  # "qsim-pce-0.01-speed-factor-0.5" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.01-speed-factor-0.5-no-routes",
+  # "qsim-pce-0.01-speed-factor-0.6" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.01-speed-factor-0.6-no-routes",
+  # "qsim-pce-0.01-speed-factor-0.7" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.01-speed-factor-0.7-no-routes",
+  # "qsim-pce-0.01-speed-factor-0.8" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.01-speed-factor-0.8-no-routes",
+  # "qsim-pce-0.01-speed-factor-0.9" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.01-speed-factor-0.9-no-routes",
+  # "qsim-pce-0.01-speed-factor-1.1" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.01-speed-factor-1.1-no-routes",
+  # "qsim-pce-0.01-speed-factor-1.2" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.01-speed-factor-1.2-no-routes",
+  # "qsim-pce-0.01-speed-factor-1.3" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.01-speed-factor-1.3-no-routes",
+  # "qsim-pce-0.01-speed-factor-1.4" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.01-speed-factor-1.4-no-routes",
+  # "qsim-pce-0.01-speed-factor-1.5" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.01-speed-factor-1.5-no-routes"
+  # "qsim-pce-0.1-speed-factor-0.5" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.1-speed-factor-0.5-no-routes",
+  # "qsim-pce-0.1-speed-factor-0.6" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.1-speed-factor-0.6-no-routes",
+  # "qsim-pce-0.1-speed-factor-0.7" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.1-speed-factor-0.7-no-routes",
+  # "qsim-pce-0.1-speed-factor-0.8" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.1-speed-factor-0.8-no-routes",
+  # "qsim-pce-0.1-speed-factor-0.9" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.1-speed-factor-0.9-no-routes",
+  # "qsim-pce-0.1-speed-factor-1.1" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.1-speed-factor-1.1-no-routes",
+  # "qsim-pce-0.1-speed-factor-1.2" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.1-speed-factor-1.2-no-routes",
+  # "qsim-pce-0.1-speed-factor-1.3" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.1-speed-factor-1.3-no-routes",
+  # "qsim-pce-0.1-speed-factor-1.4" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.1-speed-factor-1.4-no-routes",
+  # "qsim-pce-0.1-speed-factor-1.5" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.1-speed-factor-1.5-no-routes"
+  # "qsim-pce-0.2-speed-factor-0.5" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.2-speed-factor-0.5-no-routes",
+  # "qsim-pce-0.2-speed-factor-0.6" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.2-speed-factor-0.6-no-routes",
+  # "qsim-pce-0.2-speed-factor-0.7" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.2-speed-factor-0.7-no-routes",
+  # "qsim-pce-0.2-speed-factor-0.8" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.2-speed-factor-0.8-no-routes",
+  # "qsim-pce-0.2-speed-factor-0.9" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.2-speed-factor-0.9-no-routes",
+  # "qsim-pce-0.2-speed-factor-1.1" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.2-speed-factor-1.1-no-routes",
+  # "qsim-pce-0.2-speed-factor-1.2" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.2-speed-factor-1.2-no-routes",
+  # "qsim-pce-0.2-speed-factor-1.3" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.2-speed-factor-1.3-no-routes",
+  # "qsim-pce-0.2-speed-factor-1.4" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.2-speed-factor-1.4-no-routes",
+  # "qsim-pce-0.2-speed-factor-1.5" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.2-speed-factor-1.5-no-routes"
+  "qsim-pce-0.3-speed-factor-0.5" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.3-speed-factor-0.5-no-routes",
+  "qsim-pce-0.3-speed-factor-0.6" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.3-speed-factor-0.6-no-routes",
+  "qsim-pce-0.3-speed-factor-0.7" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.3-speed-factor-0.7-no-routes",
+  "qsim-pce-0.3-speed-factor-0.8" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.3-speed-factor-0.8-no-routes",
+  "qsim-pce-0.3-speed-factor-0.9" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.3-speed-factor-0.9-no-routes",
+  "qsim-pce-0.3-speed-factor-1.1" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.3-speed-factor-1.1-no-routes",
+  "qsim-pce-0.3-speed-factor-1.2" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.3-speed-factor-1.2-no-routes",
+  "qsim-pce-0.3-speed-factor-1.3" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.3-speed-factor-1.3-no-routes",
+  "qsim-pce-0.3-speed-factor-1.4" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.3-speed-factor-1.4-no-routes",
+  "qsim-pce-0.3-speed-factor-1.5" = "D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.3-speed-factor-1.5-no-routes"
 )
 
-# Base bike speed in km/h; each policy speed is base speed * filename factor.
-base_bike_speed_kmh <- 2.98
+# Base bike speed in m/s; each policy speed is base speed * filename factor.
+base_bike_speed_m_s <- 2.98
 
 common_parent_directory <- function(paths) {
   path_parts <- strsplit(
@@ -173,8 +241,8 @@ discover_policy_cases <- function(named_parent_dirs) {
     set_names(names(named_parent_dirs))
 }
 
-if (!is.finite(base_bike_speed_kmh) || base_bike_speed_kmh <= 0) {
-  stop("base_bike_speed_kmh must be a positive number.", call. = FALSE)
+if (!is.finite(base_bike_speed_m_s) || base_bike_speed_m_s <= 0) {
+  stop("base_bike_speed_m_s must be a positive number.", call. = FALSE)
 }
 
 base_persons_file <- find_export_file(base_parent_dir, "persons")
@@ -198,23 +266,20 @@ make_elasticity <- function(base_summary, policy_summary, group_cols,
   base_values <- base_summary %>%
     rename(
       people_Base = people,
-      bike_trips_Base = bike_trips,
-      trips_per_person_Base = trips_per_person
+      bike_trips_Base = bike_trips
     )
   policy_values <- policy_summary %>%
     rename(
       people_Policy = people,
-      bike_trips_Policy = bike_trips,
-      trips_per_person_Policy = trips_per_person
+      bike_trips_Policy = bike_trips
     )
   if (length(group_cols) == 0L) {
     result <- bind_cols(base_values, policy_values %>%
-                          select(people_Policy, bike_trips_Policy,
-                                 trips_per_person_Policy))
+                          select(people_Policy, bike_trips_Policy))
   } else {
     result <- inner_join(base_values, policy_values, by = group_cols)
   }
-  policy_speed <- round(base_bike_speed_kmh * speed_factor, 2)
+  policy_speed_m_s <- round(base_bike_speed_m_s * speed_factor, 2)
   result %>%
     mutate(
       policy_case = policy_case,
@@ -223,14 +288,15 @@ make_elasticity <- function(base_summary, policy_summary, group_cols,
         if_else(speed_factor < 1, "Speed factor < 1.0", "Speed factor > 1.0"),
         levels = c("Speed factor < 1.0", "Speed factor > 1.0")
       ),
-      base_bike_speed_kmh = base_bike_speed_kmh,
-      policy_bike_speed_kmh = policy_speed,
-      speed_percent_change = (policy_speed - base_bike_speed_kmh) /
-        base_bike_speed_kmh,
-      demand_percent_change = (trips_per_person_Policy - trips_per_person_Base) /
-        trips_per_person_Base,
+      base_bike_speed_m_s = base_bike_speed_m_s,
+      policy_bike_speed_m_s = policy_speed_m_s,
+      policy_bike_speed_kmh = round(policy_speed_m_s * 3.6, 2),
+      speed_percent_change = (policy_speed_m_s - base_bike_speed_m_s) /
+        base_bike_speed_m_s,
+      demand_percent_change = (bike_trips_Policy - bike_trips_Base) /
+        bike_trips_Base,
       elasticity = if_else(
-        trips_per_person_Base > 0,
+        bike_trips_Base > 0,
         demand_percent_change / speed_percent_change,
         NA_real_
       )
@@ -276,10 +342,7 @@ analyze_policy_case <- function(case, case_name) {
       count(income_decile, name = "bike_trips")
     income_population %>%
       left_join(counts, by = "income_decile") %>%
-      mutate(
-        bike_trips = replace_na(bike_trips, 0L),
-        trips_per_person = bike_trips / people
-      )
+      mutate(bike_trips = replace_na(bike_trips, 0L))
   }
   income_result <- make_elasticity(
     summarize_income(base_bike_trips), summarize_income(policy_bike_trips),
@@ -305,10 +368,7 @@ analyze_policy_case <- function(case, case_name) {
       count(distance_bin, name = "bike_trips")
     distance_population %>%
       left_join(counts, by = "distance_bin") %>%
-      mutate(
-        bike_trips = replace_na(bike_trips, 0L),
-        trips_per_person = bike_trips / people
-      )
+      mutate(bike_trips = replace_na(bike_trips, 0L))
   }
   distance_result <- make_elasticity(
     summarize_distance(base_bike_trips), summarize_distance(policy_bike_trips),
@@ -335,10 +395,7 @@ analyze_policy_case <- function(case, case_name) {
       count(income_decile, distance_bin, name = "bike_trips")
     distance_income_population %>%
       left_join(counts, by = c("income_decile", "distance_bin")) %>%
-      mutate(
-        bike_trips = replace_na(bike_trips, 0L),
-        trips_per_person = bike_trips / people
-      )
+      mutate(bike_trips = replace_na(bike_trips, 0L))
   }
   distance_income_result <- make_elasticity(
     summarize_distance_income(base_bike_trips),
@@ -346,15 +403,14 @@ analyze_policy_case <- function(case, case_name) {
     c("income_decile", "distance_bin"), case_name, speed_factor
   )
 
-  # Overall demand across all bike trips, per matched Berlin person.
+  # Overall demand across all bike trips by matched Berlin persons.
   summarize_overall <- function(trips) {
     n_bike_trips <- trips %>%
       inner_join(matched_people, by = "person") %>%
       nrow()
     tibble(
       people = nrow(matched_people),
-      bike_trips = n_bike_trips,
-      trips_per_person = n_bike_trips / nrow(matched_people)
+      bike_trips = n_bike_trips
     )
   }
   overall_result <- make_elasticity(
@@ -628,5 +684,53 @@ save_plot_panel(
   paste("Bicycle speed elasticity by distance and income decile -",
         "Speed factor > 1.0")
 )
+
+overall_plot_data <- overall_results %>%
+  filter(is.finite(elasticity)) %>%
+  arrange(policy_bike_speed_kmh)
+
+overall_elasticity_plot <- ggplot(
+  overall_plot_data,
+  aes(
+    x = policy_bike_speed_kmh,
+    y = elasticity,
+    group = 1
+  )
+) +
+  geom_vline(
+    xintercept = 10.7,
+    linetype = "longdash",
+    linewidth = 1
+  ) +
+  geom_hline(yintercept = 0, color = "grey65", linewidth = 0.4) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 3) +
+  labs(
+    x = "bicycle speed [km/h]",
+    y = "overall bicycle speed elasticity"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(hjust = 0.5, size = 20),
+    axis.title = element_text(size = 21),
+    axis.text = element_text(size = 20),
+    axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+    legend.title = element_text(size = 20),
+    legend.text = element_text(size = 19),
+    plot.margin = margin(5, 5, 5, 5)
+  )
+
+ggsave(
+  filename = file.path(
+    output_dir,
+    paste0("overall_bicycle_speed_elasticity_",
+           policy_case_file_label, "_all_speed_factors.pdf")
+  ),
+  plot = overall_elasticity_plot,
+  dpi = 500,
+  width = 9,
+  height = 9
+)
+print(overall_elasticity_plot)
 
 print(overall_results)
