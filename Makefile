@@ -5,7 +5,7 @@
 JAR := matsim-berlin-*.jar
 ## The version this pipeline produces, named as the release candidate it builds. Its run config is generated
 ## from input/run-config-template.xml. Bumping this renames every artifact in $(OUTPUT).
-VERSION := v7.2
+VERSION := v7.3
 
 ## Sample size of the scenario to build, in percent. Override per invocation, e.g.
 ##   make prepare SAMPLE=10
@@ -183,7 +183,7 @@ REGIONALSTAT_COMMUTER := $(GERMANY)/regionalstatistik/commuter.csv
 ## (link no longer working; in general, mcloud no longer exists; RegioStar = spatial planning categories)
 #REGIOSTAR_URL := https://mcloud.de/downloads/mcloud/536149D1-2902-4975-9F7D-253191C0AD07/RegioStaR-Referenzdateien.xlsx
 REGIOSTAR := $(GERMANY)/RegioStaR-Referenzdateien.xlsx
-VEHICLESFILE_IN := input/v7.2/berlin-v7.2-vehicleTypes.xml
+VEHICLESFILE_IN := input/v7.3/berlin-v7.3-vehicleTypes.xml
 
 ###################################
 ######## OUTPUT ###################
@@ -322,7 +322,7 @@ $(NETWORK_MATSIM): $(NETWORK_SUMO) | setup
 	$(JAVA_APP) prepare reproject-network\
 	 --input $@	--output $@\
 	 --input-crs $(CRS) --target-crs $(CRS)\
-	 --mode truck=freight\
+	 --mode 'truck=truck8t;truck18t;truck40t'
 
 	$(JAVA_APP) prepare apply-network-params freespeed capacity\
 	  --network $@ --output $@\
@@ -566,8 +566,7 @@ $(BERLIN_CADYTS_SELECTION): $(BERLIN_CADYTS_FINAL) | setup
 
 # The German wide freight population is a 25 % sample, so the extract is one too, which is what the
 # pipeline is built at. It is merged into the population below and downsampled together with it.
-# The leg mode has to be given: the scenario binds freight to the truck travel time and scores it with
-# its own mode params, but the tool's default became car with matsim-libs #4708.
+# Long-haul freight uses the 40 t mode; the tool's default became car with matsim-libs #4708.
 $(BERLIN_BRANDENBURG_LONGHAULFREIGHT): $(GERMAN_FREIGHT_25PCT) $(GERMAN_FREIGHT_NETWORK) $(AREA_SHP) | setup
 	$(JAVA_APP) prepare extract-freight-trips $<\
 	 --network $(word 2,$^)\
@@ -575,7 +574,7 @@ $(BERLIN_BRANDENBURG_LONGHAULFREIGHT): $(GERMAN_FREIGHT_25PCT) $(GERMAN_FREIGHT_
 	 --target-crs $(CRS)\
 	 --shp $(word 3,$^)\
 	 --cut-on-boundary\
-	 --legMode freight\
+	 --legMode truck40t\
 	 --subpopulation longDistanceFreight\
 	 --output $@
 ifneq ($(PIPELINE_SIZE),0.25)

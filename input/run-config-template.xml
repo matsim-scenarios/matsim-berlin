@@ -66,7 +66,7 @@
 		<param name="inputFacilitiesFile" value="./berlin-==VERSION==-facilities.xml.gz"/>
 	</module>
 	<module name="routing">
-		<param name="networkModes" value="car,truck,freight,ride,bike"/>
+		<param name="networkModes" value="car,truck8t,truck18t,truck40t,ride,bike"/>
 		<param name="accessEgressType" value="accessEgressModeToLink"/>
 		<param name="clearDefaultTeleportedModeParams" value="true"/>
 		<parameterset type="teleportedModeParameters">
@@ -80,7 +80,7 @@
 		<!-- ride is a main mode so that ride vehicles move with the traffic; their pce of 0 (see the vehicles file)
 		     keeps them from consuming capacity. dsim needs ride in its networkModes as well, and vehicles are only
 		     inserted for the qsim main modes, so both lists have to contain it. -->
-		<param name="mainMode" value="car,truck,freight,ride"/>
+		<param name="mainMode" value="car,truck8t,truck18t,truck40t,ride"/>
 		<param name="flowCapacityFactor" value="==SAMPLE_SIZE=="/>
 		<param name="storageCapacityFactor" value="==SAMPLE_SIZE=="/>
 		<param name="numberOfThreads" value="12"/>
@@ -97,7 +97,7 @@
 	     factors from the qsim module and scales the vehicles' pce by 1 / flowCapacityFactor instead of
 	     the links. The rest of the qsim module has no effect under dsim; the settings here mirror it. -->
 	<module name="dsim">
-		<param name="networkModes" value="car,truck,freight,ride"/>
+		<param name="networkModes" value="car,truck8t,truck18t,truck40t,ride"/>
 		<param name="startTime" value="00:00:00"/>
 		<param name="endTime" value="36:00:00"/>
 		<param name="stuckTime" value="30.0"/>
@@ -148,7 +148,7 @@
 		<param name="maxBeelineWalkConnectionDistance" value="300.0"/>
 	</module>
 	<module name="travelTimeCalculator">
-		<param name="analyzedModes" value="car,truck"/>
+		<param name="analyzedModes" value="car,truck8t,truck18t,truck40t"/>
 		<param name="separateModes" value="true"/>
 	</module>
 	<module name="vspExperimental">
@@ -246,7 +246,7 @@
 				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
 				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
 				<param name="monetaryDistanceRate" value="-4.0E-4" />
-				<param name="mode" value="freight" />
+				<param name="mode" value="truck8t" />
 			</parameterset>
 			<parameterset type="modeParams" >
 				<param name="constant" value="0.0" />
@@ -255,7 +255,16 @@
 				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
 				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
 				<param name="monetaryDistanceRate" value="-4.0E-4" />
-				<param name="mode" value="truck" />
+				<param name="mode" value="truck18t" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="constant" value="0.0" />
+				<param name="dailyMonetaryConstant" value="0.0" />
+				<param name="dailyUtilityConstant" value="0.0" />
+				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="monetaryDistanceRate" value="-4.0E-4" />
+				<param name="mode" value="truck40t" />
 			</parameterset>
 		</parameterset>
 
@@ -288,7 +297,7 @@
 				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
 				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
 				<param name="monetaryDistanceRate" value="-4.0E-4" />
-				<param name="mode" value="freight" />
+				<param name="mode" value="truck40t" />
 			</parameterset>
 		</parameterset>
 
@@ -334,7 +343,25 @@
 				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
 				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
 				<param name="monetaryDistanceRate" value="-4.0E-4" />
-				<param name="mode" value="truck" />
+				<param name="mode" value="truck8t" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="constant" value="0.0" />
+				<param name="dailyMonetaryConstant" value="0.0" />
+				<param name="dailyUtilityConstant" value="0.0" />
+				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="monetaryDistanceRate" value="-4.0E-4" />
+				<param name="mode" value="truck18t" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="constant" value="0.0" />
+				<param name="dailyMonetaryConstant" value="0.0" />
+				<param name="dailyUtilityConstant" value="0.0" />
+				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="monetaryDistanceRate" value="-4.0E-4" />
+				<param name="mode" value="truck40t" />
 			</parameterset>
 		</parameterset>
 
@@ -380,7 +407,25 @@
 				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
 				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
 				<param name="monetaryDistanceRate" value="-4.0E-4" />
-				<param name="mode" value="truck" />
+				<param name="mode" value="truck8t" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="constant" value="0.0" />
+				<param name="dailyMonetaryConstant" value="0.0" />
+				<param name="dailyUtilityConstant" value="0.0" />
+				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="monetaryDistanceRate" value="-4.0E-4" />
+				<param name="mode" value="truck18t" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="constant" value="0.0" />
+				<param name="dailyMonetaryConstant" value="0.0" />
+				<param name="dailyUtilityConstant" value="0.0" />
+				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="monetaryDistanceRate" value="-4.0E-4" />
+				<param name="mode" value="truck40t" />
 			</parameterset>
 		</parameterset>
 
@@ -426,7 +471,25 @@
 				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
 				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
 				<param name="monetaryDistanceRate" value="-4.0E-4" />
-				<param name="mode" value="truck" />
+				<param name="mode" value="truck8t" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="constant" value="0.0" />
+				<param name="dailyMonetaryConstant" value="0.0" />
+				<param name="dailyUtilityConstant" value="0.0" />
+				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="monetaryDistanceRate" value="-4.0E-4" />
+				<param name="mode" value="truck18t" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="constant" value="0.0" />
+				<param name="dailyMonetaryConstant" value="0.0" />
+				<param name="dailyUtilityConstant" value="0.0" />
+				<param name="marginalUtilityOfDistance_util_m" value="0.0" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="0.0" />
+				<param name="monetaryDistanceRate" value="-4.0E-4" />
+				<param name="mode" value="truck40t" />
 			</parameterset>
 		</parameterset>
 	</module>
@@ -438,7 +501,7 @@
 		<!-- ride is simulated on the network (pce 0), but the counts are vehicle counts: count only the
 		     driving modes, otherwise every ride vehicle would be counted in addition to the car it rides along with -->
 		<param name="filterModes" value="true"/>
-		<param name="analyzedModes" value="car,truck,freight"/>
+		<param name="analyzedModes" value="car,truck8t,truck18t,truck40t"/>
 	</module>
 
 	<module name="replanningAnnealer">

@@ -1,8 +1,6 @@
 package org.matsim.run;
 
-import com.google.inject.Key;
 import com.google.inject.multibindings.Multibinder;
-import com.google.inject.name.Names;
 import org.apache.commons.rng.core.source64.XoRoShiRo128PlusPlus;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -23,8 +21,6 @@ import org.matsim.core.controler.Controler;
 import org.matsim.core.population.PersonUtils;
 import org.matsim.core.population.PopulationUtils;
 import org.matsim.core.replanning.strategies.DefaultPlanStrategiesModule;
-import org.matsim.core.router.costcalculators.TravelDisutilityFactory;
-import org.matsim.core.router.util.TravelTime;
 import org.matsim.core.scoring.functions.ModeUtilityParameters;
 import org.matsim.core.scenario.checkers.VspScenarioCheckerImpl;
 import org.matsim.dashboard.BerlinDashboardProvider;
@@ -197,11 +193,6 @@ public class OpenBerlinScenario extends MATSimApplication {
 			public void install() {
 				addTravelTimeBinding(TransportMode.ride).to(carTravelTime());
 				addTravelDisutilityFactoryBinding(TransportMode.ride).to(carTravelDisutilityFactoryKey());
-
-				// The longDistanceFreight subpopulation uses the freight leg mode and truck routing.
-				// small scale commercial traffic uses "car" and "truck"
-				addTravelTimeBinding("freight").to(Key.get(TravelTime.class, Names.named(TransportMode.truck)));
-				addTravelDisutilityFactoryBinding("freight").to(Key.get(TravelDisutilityFactory.class, Names.named(TransportMode.truck)));
 
 				install(new SimWrapperModule());
 				BerlinDashboardProvider dashboardProvider = new BerlinDashboardProvider();
