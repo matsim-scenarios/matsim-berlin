@@ -224,20 +224,20 @@ ggsave("modal_dist_group_car_plot.pdf", modal_dist_group_car_plot, dpi = 500, w 
 ############################################ bicycle speed elasticities plot ##################################################
 
 # read data
-elasticities_share <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/bike_speed_elasticities_share_bike_network_paper.csv") %>%
-# elasticities_share <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/bike_speed_elasticities_share_bike_network_paper_w_teleported_speed_2.98.csv") %>%
-  mutate(
-    elasticity = elasticity %>%
-      na_if("#DIV/0!") %>%
-      replace_na("0")
-    ) %>% 
-  mutate(elasticity = as.numeric(elasticity)) %>% 
+elasticities_share <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/bicycle_speed_elasticity/summary_overall_bicycle_speed_elasticities.csv") %>%
+  transmute(
+    run = policy_case,
+    `speed factor` = policy_speed_factor,
+    `bike speed [km/h]` = policy_bike_speed_kmh,
+    `bike trips` = bike_trips_Policy,
+    elasticity = as.numeric(elasticity)
+  ) %>%
   mutate(
     case = case_when(
       str_detect(run, "speed-2.98") ~ "fully teleported",
       str_detect(run, "base-case-ctd") ~ "network routes\n + teleported",
       str_detect(run, "bike-teleported") ~ "fully teleported",
-      str_detect(run, "bike-in-qsim") ~ paste0("qsim", str_extract(run, "(?<=pce-)[0-9.]+")),
+      str_detect(run, "qsim") ~ paste0("qsim", str_extract(run, "(?<=pce-)[0-9.]+")),
       TRUE ~ "Other"
     )
   ) %>%
@@ -251,9 +251,7 @@ elasticities_share <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network
         c("fully teleported", "network routes\n + teleported")
       )
     )
-  )) %>%
-  filter(`speed factor`!=0.95) %>% 
-  filter(`speed factor`!=1.05)
+  ))
 
 # elasticities_share_base_no_routes <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/bike_speed_elasticities_share_bike_network_paper_with_base_no_routes.csv") %>%
 #   mutate(
@@ -305,7 +303,7 @@ shares_plot <- ggplot(
   elasticities_teleported,
   aes(
     x = `speed factor`,
-    y = `bike share`,
+    y = `bike trips`,
     color = case
   )
 )+
