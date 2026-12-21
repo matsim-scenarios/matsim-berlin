@@ -1,6 +1,5 @@
 package org.matsim.run;
 
-import com.google.inject.multibindings.Multibinder;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.matsim.api.core.v01.Id;
@@ -134,20 +133,14 @@ public final class BerlinModelWalk extends OpenBerlinScenario {
 
 	@Override
 	protected void prepareControler(Controler controler) {
+		// SimWrapperModule is already installed by OpenBerlinScenario
 		super.prepareControler( controler );
-		controler.addOverridingModule(new SimWrapperModule());
 
 		controler.addOverridingModule(new AbstractModule() {
 			@Override
 			public void install() {
-				DashboardProvider dashboardProvider = new DashboardProvider() {
-					@Override
-					public List<Dashboard> getDashboards(Config config, SimWrapper simWrapper) {
-						return List.of(new TrafficDashboard(Set.of(TransportMode.walk)));
-					}
-				};
-
-				Multibinder.newSetBinder( binder(), DashboardProvider.class ).addBinding().toInstance( dashboardProvider );
+				// SimWrapperListener only consumes bound Dashboards (Set<Dashboard>), not bound DashboardProviders
+				SimWrapper.addDashboardBinding( binder() ).toInstance( new TrafficDashboard(Set.of(TransportMode.walk)) );
 			}
 		});
 	}
