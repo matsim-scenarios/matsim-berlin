@@ -75,48 +75,55 @@ it. Activating `.venv` and saying `dvc` works just as well.
 ----
 ## Input data (DVC)
 
-The large input and output files are tracked with [DVC](https://dvc.org) rather than git: git holds only a small `*.dvc` pointer file per artifact (source URL, hash and size), and the data itself is fetched on demand into a local cache.
+The pipeline's input files (ca. 1.2 GB) are too large for git and are tracked with [DVC](https://dvc.org) instead. Three places are involved:
 
-DVC is pinned in `requirements.txt` because `dvc update` rewrites every pointer file, and different
-DVC versions serialize them differently, so an unpinned DVC churns all of `input/**/*.dvc` without
-any data having changed.
+* **git** holds one small pointer file per input, `input/.../<file>.dvc`. It names where the file originally came from and the md5 hash of its content. The hash is what pins the input: a commit of this repository names exactly one version of every input file.
+* **The VSP SVN servers** are where the files originally come from. They are only the source: a file there can change or disappear, and DVC talks to them only when an input is added or deliberately moved to a newer version.
+* **`cluster-home`** is the group's shared DVC store, a directory on the TU math cluster. It keeps a copy of every pinned input, filed under its hash. This is where you get the inputs from. Because files are looked up by hash, what you get is exactly what the pointer files of your checkout name, whatever has happened on the SVN since.
 
-### Remotes
-
-| Remote | Holds | Access |
+| Remote | Is | Access |
 | --- | --- | --- |
-| `public-svn` | public input files | open, no credentials |
-| `shared-svn` | non-public input files | VSP SVN account |
-| `cluster-home` (default) | generated `output/` data | account on the TU math cluster |
-
-The remote URLs deliberately carry no user name, so each person configures their own in `.dvc/config.local`, which is not committed:
-
-```bash
-# non-public inputs
-.venv/bin/dvc remote modify --local shared-svn auth basic
-.venv/bin/dvc remote modify --local shared-svn user <your-svn-user>
-.venv/bin/dvc remote modify --local shared-svn password <your-svn-password>
-
-# generated output on the cluster
-.venv/bin/dvc remote modify --local cluster-home user <your-cluster-login>
-```
+| `cluster-home` (default) | the shared store: every pinned input and the generated `output/`, by hash | account on the TU math cluster |
+| `public-svn` | original source of the public inputs | open, no credentials |
+| `shared-svn` | original source of the non-public inputs | VSP SVN account |
 
 ### Getting the input data
 
-The files under `input/` are pinned imports of files on the VSP SVN servers (ca. 1.2 GB in total). Download them from there with:
+Tell DVC your cluster login once (it goes to `.dvc/config.local`, which is not committed), then pull:
 
 ```bash
-make input-data
+.venv/bin/dvc remote modify --local cluster-home user <your-cluster-login>
+.venv/bin/dvc pull -R input
 ```
 
-This runs `.venv/bin/dvc update -R input` and lists the pointer files that changed.
+`dvc pull` downloads over ssh from the shared store into a local cache (`.dvc/cache`) and puts the files in place under `input/`. It needs no SVN account. After switching to a commit with different pointer files, pull again.
 
-Note that `dvc pull` does **not** fetch these: it only ever talks to the default remote, which is `cluster-home`. Use `dvc pull` to download a previously generated `output/` directory (ca. 2.7 GB) instead of building it yourself, and `dvc add output && dvc push` to share the result of your own `make` run.
+`dvc status` compares the files under `input/` with the pointer files. It prints one warning per input saying that the stage is frozen, which is normal: frozen means pinned.
 
-Two things to watch out for with `dvc update`:
+If the pull ends with "Checkout failed" for a file, that file is pinned in git but nobody has put it into the shared store yet; see below.
 
-* It re-pins every import to the current state of the source. If a file on the SVN has changed, its `*.dvc` file changes too, so check `git status` afterwards and commit those changes only if you intend to move to the new version.
-* Do not pass `--no-download`. Without the data DVC cannot hash it, so it writes pointer files with an empty output hash.
+### Adding or changing an input
+
+Only this needs the SVN, and for non-public files your SVN account:
+
+```bash
+.venv/bin/dvc remote modify --local shared-svn auth basic
+.venv/bin/dvc remote modify --local shared-svn user <your-svn-user>
+.venv/bin/dvc remote modify --local shared-svn password <your-svn-password>
+```
+
+* A new input: `make import FILE=shared-svn/<path on the SVN>` downloads the file and writes its pointer file.
+* A newer version of an existing input: `.venv/bin/dvc update input/.../<file>.dvc` downloads the file as it is on the SVN now and rewrites the pointer file with the new hash.
+
+Either way two things then belong together: commit the pointer file to git, and run `.venv/bin/dvc push input/.../<file>.dvc` to copy the file into the shared store. A pointer file that is committed without the push pins a file nobody else can pull.
+
+`make input-data` runs `dvc update` on *all* inputs. It is not the way to fetch them: it downloads everything from the SVN and moves every pin to whatever is there today. Do not pass `--no-download` to `dvc update`; without the data DVC cannot hash it and writes pointer files with an empty hash.
+
+### Generated output
+
+The shared store works the same way for what the pipeline generates: `output.dvc` is the pointer file of the whole `output/` directory. Use `.venv/bin/dvc pull output.dvc` to download a previously generated `output/` (ca. 2.7 GB) instead of building it yourself, and `.venv/bin/dvc add output && .venv/bin/dvc push output.dvc` to share the result of your own `make` run. A plain `.venv/bin/dvc pull` fetches both, inputs and output.
+
+DVC is pinned in `requirements.txt` because `dvc update` rewrites pointer files, and different DVC versions serialize them differently, so an unpinned DVC churns `input/**/*.dvc` without any data having changed.
 
 ----
 ## Simple things (without installing/running MATSim)
