@@ -83,7 +83,7 @@ The pipeline's input files (ca. 1.2 GB) are too large for git and are tracked wi
 
 | Remote | Is | Access |
 | --- | --- | --- |
-| `cluster-home` (default) | the shared store: every pinned input and the generated `output/`, by hash | account on the TU math cluster |
+| `cluster-home` (default) | the shared store: every pinned input, by hash | account on the TU math cluster |
 | `public-svn` | original source of the public inputs | open, no credentials |
 | `shared-svn` | original source of the non-public inputs | VSP SVN account |
 
@@ -118,10 +118,6 @@ Only this needs the SVN, and for non-public files your SVN account:
 Either way two things then belong together: commit the pointer file to git, and run `.venv/bin/dvc push input/.../<file>.dvc` to copy the file into the shared store. A pointer file that is committed without the push pins a file nobody else can pull.
 
 `make input-data` runs `dvc update` on *all* inputs. It is not the way to fetch them: it downloads everything from the SVN and moves every pin to whatever is there today. Do not pass `--no-download` to `dvc update`; without the data DVC cannot hash it and writes pointer files with an empty hash.
-
-### Generated output
-
-The shared store works the same way for what the pipeline generates: `output.dvc` is the pointer file of the whole `output/` directory. Use `.venv/bin/dvc pull output.dvc` to download a previously generated `output/` (ca. 2.7 GB) instead of building it yourself, and `.venv/bin/dvc add output && .venv/bin/dvc push output.dvc` to share the result of your own `make` run. A plain `.venv/bin/dvc pull` fetches both, inputs and output.
 
 DVC is pinned in `requirements.txt` because `dvc update` rewrites pointer files, and different DVC versions serialize them differently, so an unpinned DVC churns `input/**/*.dvc` without any data having changed.
 

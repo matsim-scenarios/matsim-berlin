@@ -9,7 +9,7 @@
 # separate research environments of src/main/python/capacity and
 # src/main/python/choicemodels, which have their own setup.sh and conflicting pins.
 
-# Fetches the DVC-tracked input and output data; see the README. Pinned because `dvc update`
+# Fetches the DVC-tracked input data; see the README. Pinned because `dvc update`
 # re-serializes every *.dvc pointer file from scratch, and different DVC versions write the
 # same content differently (the YAML line wrapping of long paths, the isexec flag), so an
 # unpinned DVC produces diffs across input/**/*.dvc with identical hashes - changes that look
