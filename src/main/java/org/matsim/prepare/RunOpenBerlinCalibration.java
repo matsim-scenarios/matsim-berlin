@@ -89,7 +89,7 @@ import static org.matsim.contrib.common.conventions.vsp.SubpopulationDefaultName
 	SelectPlansFromIndex.class, ExtractPlanIndexFromType.class, AssignReferencePopulation.class, DrawModeConstantVariations.class,
 	ExtractRelevantFreightTrips.class, CheckCarAvailability.class, FixSubtourModes.class, ComputeTripChoices.class, ComputePlanChoices.class,
 	FilterOsmWays.class, MergeOsm.class, ApplyNetworkParams.class, SetCarAvailabilityByAge.class, EndlessCircleLineScheduleModifier.class,
-	WriteRunConfig.class
+	WriteRunConfig.class, LegModeFromVehicleType.class
 })
 public class RunOpenBerlinCalibration extends MATSimApplication {
 

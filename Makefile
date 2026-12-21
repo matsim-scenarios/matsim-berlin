@@ -528,6 +528,11 @@ $(BERLIN_SMALLSCALE_COMMERCIAL_FROZEN): $(BERLIN_SMALLSCALE_COMMERCIAL_V70) | se
 	 --plans $<\
 	 --remove-unselected-plans\
 	 --output $@
+# v7.0 had one truck mode and named the weight class as the vehicle type. Here the vehicle types are named like the
+# weight-specific modes, so the truck tours get their mode from the type they name, and name it under its new name.
+	$(JAVA_APP) prepare leg-mode-from-vehicle-type $@\
+	 --type light8t=truck8t,medium18t=truck18t,heavy40t=truck40t\
+	 --output $@
 ifneq ($(PIPELINE_SIZE),0.25)
 # As for $(BERLIN_BRANDENBURG_LONGHAULFREIGHT): the file is a 25 % sample, the name of the target does not say 25pct.
 	$(JAVA_APP) prepare downsample-population $@\
