@@ -16,6 +16,14 @@ For further information, refer to the paper under the [Citation](#Citation) sect
 
 Currently, there are multiple versions of the MATSim Open Berlin model:
 
+### 1pct, 3pct and 10pct scenarios (`input/v7.3`)
+
+These configs copy the sample-specific scoring values and input URLs from `input/v7.2-pre-3` into separate scoring parameter sets for `person`, `longDistanceFreight`, `goodsTraffic`, `commercialPersonTraffic`, and `commercialPersonTraffic_service`.
+Each set contains its own mode parameters; taste variations are configured only for `person`.
+The `bike`, `ride`, and `pt` mode parameters are also configured only for `person`.
+The code adds the applicable activity parameters and creates the default scoring set from `person` after adjusting the parameters.
+Run IDs and output directories use `v7.3`; the input data still comes from `berlin-v7.2-pre-3` and requires the same VSP credentials described below.
+
 ### 1pct, 3pct and 10pct scenarios (`input/v7.2-pre-3`)
 
 These scenarios contain a 1pct, 3pct and 10pct sample of the Greater Berlin population, built by the pipeline (the `Makefile`) at 25pct and downsampled; road capacities are accordingly reduced. They score as v6.4 did, reimplemented on the current code, their mode constants are calibrated against the modal split for each sample, and they are simulated with `dsim` (see the [Note on `dsim`](#note-on-dsim)). Their input files are on shared-svn, in `berlin-v7.2-pre-3`, which needs the VSP login: set `MATSIM_HTTP_USER` and `MATSIM_HTTP_PASSWORD`. The `README.txt` there says how they were made.

@@ -45,7 +45,7 @@
 		<param name="inputFacilitiesFile" value="./berlin-==VERSION==-facilities.xml.gz"/>
 	</module>
 	<module name="routing">
-		<param name="networkModes" value="car,truck,freight,ride,bike"/>
+		<param name="networkModes" value="car,truck8t,truck18t,truck40t,ride,bike"/>
 		<param name="accessEgressType" value="accessEgressModeToLink"/>
 		<param name="clearDefaultTeleportedModeParams" value="true"/>
 		<parameterset type="teleportedModeParameters">
@@ -56,7 +56,7 @@
 		</parameterset>
 	</module>
 	<module name="qsim">
-		<param name="mainMode" value="car,truck,freight"/>
+		<param name="mainMode" value="car,truck8t,truck18t,truck40t"/>
 		<param name="flowCapacityFactor" value="0.1"/>
 		<param name="storageCapacityFactor" value="0.1"/>
 		<param name="numberOfThreads" value="12"/>
@@ -73,7 +73,7 @@
 	     factors from the qsim module and scales the vehicles' pce by 1 / flowCapacityFactor instead of
 	     the links. The rest of the qsim module has no effect under dsim; the settings here mirror it. -->
 	<module name="dsim">
-		<param name="networkModes" value="car,truck,freight"/>
+		<param name="networkModes" value="car,truck8t,truck18t,truck40t"/>
 		<param name="startTime" value="00:00:00"/>
 		<param name="endTime" value="36:00:00"/>
 		<param name="stuckTime" value="30.0"/>
@@ -90,7 +90,7 @@
 		<param name="maxBeelineWalkConnectionDistance" value="300.0"/>
 	</module>
 	<module name="travelTimeCalculator">
-		<param name="analyzedModes" value="car,truck"/>
+		<param name="analyzedModes" value="car,truck8t,truck18t,truck40t"/>
 		<param name="separateModes" value="true"/>
 	</module>
 	<module name="vspExperimental">
@@ -109,13 +109,15 @@
 		<param name="writeExperiencedPlans" value="true"/>
 		<param name="pathSizeLogitBeta" value="0"/>
 
+		<!-- Scoring parameters for person. -->
 		<parameterset type="scoringParameters">
+			<param name="subpopulation" value="person"/>
 
 			<param name="marginalUtilityOfMoney" value="1.0"/>
 			<param name="performing" value="6.0"/>
 			<param name="utilityOfLineSwitch" value="-1"/>
 
-			<!-- set all values to very extreme values, to se very strong effects if they are use. 
+			<!-- set all values to very extreme values, to se very strong effects if they are use.
 			they should be reset in the code anyway. -->
 			<parameterset type="modeParams">
 				<param name="constant" value="-999.9" />
@@ -169,7 +171,7 @@
 				<param name="marginalUtilityOfDistance_util_m" value="-999.9" />
 				<param name="marginalUtilityOfTraveling_util_hr" value="-999.9" />
 				<param name="monetaryDistanceRate" value="-999.9" />
-				<param name="mode" value="freight" />
+				<param name="mode" value="truck8t" />
 			</parameterset>
 			<parameterset type="modeParams" >
 				<param name="constant" value="-999.9" />
@@ -178,7 +180,223 @@
 				<param name="marginalUtilityOfDistance_util_m" value="-999.9" />
 				<param name="marginalUtilityOfTraveling_util_hr" value="-999.9" />
 				<param name="monetaryDistanceRate" value="-999.9" />
-				<param name="mode" value="truck" />
+				<param name="mode" value="truck18t" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="constant" value="-999.9" />
+				<param name="dailyMonetaryConstant" value="-999.9" />
+				<param name="dailyUtilityConstant" value="-999.9" />
+				<param name="marginalUtilityOfDistance_util_m" value="-999.9" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="-999.9" />
+				<param name="monetaryDistanceRate" value="-999.9" />
+				<param name="mode" value="truck40t" />
+			</parameterset>
+		</parameterset>
+
+		<!-- Scoring parameters for longDistanceFreight. -->
+		<parameterset type="scoringParameters">
+			<param name="subpopulation" value="longDistanceFreight"/>
+			<!-- Explicit waiting utility for a subpopulation without PT mode parameters. -->
+			<param name="waitingPt" value="0.0"/>
+
+			<param name="marginalUtilityOfMoney" value="1.0"/>
+			<param name="performing" value="6.0"/>
+			<param name="utilityOfLineSwitch" value="-1"/>
+
+			<parameterset type="modeParams">
+				<param name="constant" value="-999.9" />
+				<param name="dailyMonetaryConstant" value="-999.9" />
+				<param name="dailyUtilityConstant" value="-999.9" />
+				<param name="marginalUtilityOfDistance_util_m" value="-999.9" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="-999.9" />
+				<param name="monetaryDistanceRate" value="-999.9" />
+				<param name="mode" value="walk" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="constant" value="-999.9" />
+				<param name="dailyMonetaryConstant" value="-999.9" />
+				<param name="dailyUtilityConstant" value="-999.9" />
+				<param name="marginalUtilityOfDistance_util_m" value="-999.9" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="-999.9" />
+				<param name="monetaryDistanceRate" value="-999.9" />
+				<param name="mode" value="truck40t" />
+			</parameterset>
+		</parameterset>
+
+		<!-- Scoring parameters for goodsTraffic. -->
+		<parameterset type="scoringParameters">
+			<param name="subpopulation" value="goodsTraffic"/>
+			<!-- Explicit waiting utility for a subpopulation without PT mode parameters. -->
+			<param name="waitingPt" value="0.0"/>
+
+			<param name="marginalUtilityOfMoney" value="1.0"/>
+			<param name="performing" value="6.0"/>
+			<param name="utilityOfLineSwitch" value="-1"/>
+
+			<!-- set all values to very extreme values, to se very strong effects if they are use.
+			they should be reset in the code anyway. -->
+			<parameterset type="modeParams">
+				<param name="constant" value="-999.9" />
+				<param name="dailyMonetaryConstant" value="-999.9" />
+				<param name="dailyUtilityConstant" value="-999.9" />
+				<param name="marginalUtilityOfDistance_util_m" value="-999.9" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="-999.9" />
+				<param name="monetaryDistanceRate" value="-999.9" />
+				<param name="mode" value="car" />
+			</parameterset>
+			<parameterset type="modeParams">
+				<param name="constant" value="-999.9" />
+				<param name="dailyMonetaryConstant" value="-999.9" />
+				<param name="dailyUtilityConstant" value="-999.9" />
+				<param name="marginalUtilityOfDistance_util_m" value="-999.9" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="-999.9" />
+				<param name="monetaryDistanceRate" value="-999.9" />
+				<param name="mode" value="walk" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="constant" value="-999.9" />
+				<param name="dailyMonetaryConstant" value="-999.9" />
+				<param name="dailyUtilityConstant" value="-999.9" />
+				<param name="marginalUtilityOfDistance_util_m" value="-999.9" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="-999.9" />
+				<param name="monetaryDistanceRate" value="-999.9" />
+				<param name="mode" value="truck8t" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="constant" value="-999.9" />
+				<param name="dailyMonetaryConstant" value="-999.9" />
+				<param name="dailyUtilityConstant" value="-999.9" />
+				<param name="marginalUtilityOfDistance_util_m" value="-999.9" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="-999.9" />
+				<param name="monetaryDistanceRate" value="-999.9" />
+				<param name="mode" value="truck18t" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="constant" value="-999.9" />
+				<param name="dailyMonetaryConstant" value="-999.9" />
+				<param name="dailyUtilityConstant" value="-999.9" />
+				<param name="marginalUtilityOfDistance_util_m" value="-999.9" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="-999.9" />
+				<param name="monetaryDistanceRate" value="-999.9" />
+				<param name="mode" value="truck40t" />
+			</parameterset>
+		</parameterset>
+
+		<!-- Scoring parameters for commercialPersonTraffic. -->
+		<parameterset type="scoringParameters">
+			<param name="subpopulation" value="commercialPersonTraffic"/>
+			<!-- Explicit waiting utility for a subpopulation without PT mode parameters. -->
+			<param name="waitingPt" value="0.0"/>
+
+			<param name="marginalUtilityOfMoney" value="1.0"/>
+			<param name="performing" value="6.0"/>
+			<param name="utilityOfLineSwitch" value="-1"/>
+
+			<!-- set all values to very extreme values, to se very strong effects if they are use.
+			they should be reset in the code anyway. -->
+			<parameterset type="modeParams">
+				<param name="constant" value="-999.9" />
+				<param name="dailyMonetaryConstant" value="-999.9" />
+				<param name="dailyUtilityConstant" value="-999.9" />
+				<param name="marginalUtilityOfDistance_util_m" value="-999.9" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="-999.9" />
+				<param name="monetaryDistanceRate" value="-999.9" />
+				<param name="mode" value="car" />
+			</parameterset>
+			<parameterset type="modeParams">
+				<param name="constant" value="-999.9" />
+				<param name="dailyMonetaryConstant" value="-999.9" />
+				<param name="dailyUtilityConstant" value="-999.9" />
+				<param name="marginalUtilityOfDistance_util_m" value="-999.9" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="-999.9" />
+				<param name="monetaryDistanceRate" value="-999.9" />
+				<param name="mode" value="walk" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="constant" value="-999.9" />
+				<param name="dailyMonetaryConstant" value="-999.9" />
+				<param name="dailyUtilityConstant" value="-999.9" />
+				<param name="marginalUtilityOfDistance_util_m" value="-999.9" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="-999.9" />
+				<param name="monetaryDistanceRate" value="-999.9" />
+				<param name="mode" value="truck8t" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="constant" value="-999.9" />
+				<param name="dailyMonetaryConstant" value="-999.9" />
+				<param name="dailyUtilityConstant" value="-999.9" />
+				<param name="marginalUtilityOfDistance_util_m" value="-999.9" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="-999.9" />
+				<param name="monetaryDistanceRate" value="-999.9" />
+				<param name="mode" value="truck18t" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="constant" value="-999.9" />
+				<param name="dailyMonetaryConstant" value="-999.9" />
+				<param name="dailyUtilityConstant" value="-999.9" />
+				<param name="marginalUtilityOfDistance_util_m" value="-999.9" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="-999.9" />
+				<param name="monetaryDistanceRate" value="-999.9" />
+				<param name="mode" value="truck40t" />
+			</parameterset>
+		</parameterset>
+
+		<!-- Scoring parameters for commercialPersonTraffic_service. -->
+		<parameterset type="scoringParameters">
+			<param name="subpopulation" value="commercialPersonTraffic_service"/>
+			<!-- Explicit waiting utility for a subpopulation without PT mode parameters. -->
+			<param name="waitingPt" value="0.0"/>
+
+			<param name="marginalUtilityOfMoney" value="1.0"/>
+			<param name="performing" value="6.0"/>
+			<param name="utilityOfLineSwitch" value="-1"/>
+
+			<!-- set all values to very extreme values, to se very strong effects if they are use.
+			they should be reset in the code anyway. -->
+			<parameterset type="modeParams">
+				<param name="constant" value="-999.9" />
+				<param name="dailyMonetaryConstant" value="-999.9" />
+				<param name="dailyUtilityConstant" value="-999.9" />
+				<param name="marginalUtilityOfDistance_util_m" value="-999.9" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="-999.9" />
+				<param name="monetaryDistanceRate" value="-999.9" />
+				<param name="mode" value="car" />
+			</parameterset>
+			<parameterset type="modeParams">
+				<param name="constant" value="-999.9" />
+				<param name="dailyMonetaryConstant" value="-999.9" />
+				<param name="dailyUtilityConstant" value="-999.9" />
+				<param name="marginalUtilityOfDistance_util_m" value="-999.9" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="-999.9" />
+				<param name="monetaryDistanceRate" value="-999.9" />
+				<param name="mode" value="walk" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="constant" value="-999.9" />
+				<param name="dailyMonetaryConstant" value="-999.9" />
+				<param name="dailyUtilityConstant" value="-999.9" />
+				<param name="marginalUtilityOfDistance_util_m" value="-999.9" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="-999.9" />
+				<param name="monetaryDistanceRate" value="-999.9" />
+				<param name="mode" value="truck8t" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="constant" value="-999.9" />
+				<param name="dailyMonetaryConstant" value="-999.9" />
+				<param name="dailyUtilityConstant" value="-999.9" />
+				<param name="marginalUtilityOfDistance_util_m" value="-999.9" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="-999.9" />
+				<param name="monetaryDistanceRate" value="-999.9" />
+				<param name="mode" value="truck18t" />
+			</parameterset>
+			<parameterset type="modeParams" >
+				<param name="constant" value="-999.9" />
+				<param name="dailyMonetaryConstant" value="-999.9" />
+				<param name="dailyUtilityConstant" value="-999.9" />
+				<param name="marginalUtilityOfDistance_util_m" value="-999.9" />
+				<param name="marginalUtilityOfTraveling_util_hr" value="-999.9" />
+				<param name="monetaryDistanceRate" value="-999.9" />
+				<param name="mode" value="truck40t" />
 			</parameterset>
 		</parameterset>
 	</module>

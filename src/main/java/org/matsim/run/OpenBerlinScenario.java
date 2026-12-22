@@ -1,8 +1,6 @@
 package org.matsim.run;
 
-import com.google.inject.Key;
 import com.google.inject.multibindings.Multibinder;
-import com.google.inject.name.Names;
 import org.apache.commons.rng.core.source64.XoRoShiRo128PlusPlus;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -15,7 +13,6 @@ import org.matsim.application.MATSimApplication;
 import org.matsim.contrib.emissions.OsmHbefaMapping;
 import org.matsim.contrib.emissions.scenarioCheckers.Hbefa41ScenarioChecker;
 import org.matsim.contrib.emissions.utils.EmissionsConfigGroup;
-import org.matsim.contrib.vsp.scoring.RideScoringParamsFromCarParams;
 import org.matsim.core.config.Config;
 import org.matsim.core.config.ConfigUtils;
 import org.matsim.core.config.groups.*;
@@ -24,9 +21,8 @@ import org.matsim.core.controler.Controler;
 import org.matsim.core.population.PersonUtils;
 import org.matsim.core.population.PopulationUtils;
 import org.matsim.core.replanning.strategies.DefaultPlanStrategiesModule;
-import org.matsim.core.router.costcalculators.TravelDisutilityFactory;
-import org.matsim.core.router.util.TravelTime;
 import org.matsim.core.scoring.functions.ModeUtilityParameters;
+import org.matsim.core.scenario.checkers.VspScenarioCheckerImpl;
 import org.matsim.dashboard.BerlinDashboardProvider;
 import org.matsim.simwrapper.DashboardProvider;
 import org.matsim.simwrapper.SimWrapperConfigGroup;
@@ -76,16 +72,14 @@ public class OpenBerlinScenario extends MATSimApplication {
 		// this is not accessible via xml
 		config.qsim().setUsingTravelTimeCheckInTeleportation(true);
 
-//		still registering the duration-binned types, so populations that predate per-activity typical durations keep
-//		scoring; for activities with their own typical duration, the type's is only a fallback.
-		Activities.addScoringParams(config, true, withOpeningTimes);
-
 //		score each activity against its own typical duration from the person's typicalDurations attribute; persons without
 //		one (other subpopulations, populations that encode the typical duration in the activity type) use the type's.
 		config.scoring().setTypicalDurationSource(ScoringConfigGroup.TypicalDurationSource.personAttribute);
 
-		for (String subpopulation : List.of( SUBPOP_PERSON, SUBPOP_FREIGHT,  SUBPOP_GOODS, SUBPOP_COM_PERSON, SUBPOP_COM_PERSON_SERVICE )) {
-    		// upstream german wide freight uses SUBPOP_FREIGHT but should use SUBPOP_LONG_DISTANCE_FREIGHT medium-term
+		for (String subpopulation : List.of(SUBPOP_PERSON, SUBPOP_LONG_DISTANCE_FREIGHT, SUBPOP_GOODS, SUBPOP_COM_PERSON, SUBPOP_COM_PERSON_SERVICE)) {
+
+			Activities.addScoringParams(config, true, withOpeningTimes, subpopulation);
+
 			// upstream small scale commercial traffic uses SUBPOP_GOODS
 			config.replanning().addStrategySettings(
 				new StrategySettings()
@@ -101,7 +95,6 @@ public class OpenBerlinScenario extends MATSimApplication {
 					.setSubpopulation(subpopulation)
 			);
 		}
-
 		// the following are only for the person subpopulation
 		config.replanning().addStrategySettings(
 			new ReplanningConfigGroup.StrategySettings()
@@ -118,14 +111,25 @@ public class OpenBerlinScenario extends MATSimApplication {
 		);
 
 		// Overwrite ride scoring params with values derived from the v6.4 car parameters.
-		RideScoringParamsFromCarParams.setRideScoringParamsBasedOnCarParams(config.scoring(), 1.0);
-
+		// TODO this was originally done in RideScoringParamsFromCarParams.setRideScoringParamsBasedOnCarParams(config.scoring(), 1.0), but that method use no scoring parameters per subpopulation. Can be changed later.
+		Map<String, ScoringConfigGroup.ModeParams> modeParamsPerson = config.scoring().getModeParamsForSubpopulation(SUBPOP_PERSON);
+			ScoringConfigGroup.ModeParams ride = modeParamsPerson.get(TransportMode.ride);
+			if (ride != null) {
+				ScoringConfigGroup.ModeParams car = modeParamsPerson.get(TransportMode.car);
+				// RideScoringParamsFromCarParams with alpha = 1 for person subpopulation
+				ride.setDailyMonetaryConstant(0.0);
+				ride.setMonetaryDistanceRate(car.getMonetaryDistanceRate());
+				ride.setMarginalUtilityOfDistance(2.0 * car.getMarginalUtilityOfDistance());
+				ride.setMarginalUtilityOfTraveling(2.0 * car.getMarginalUtilityOfTraveling() - config.scoring().getScoringParametersOrDefault(SUBPOP_PERSON).getPerforming_utils_hr());
+			}
 		// Set to abort when subpops are used in config
 		config.vspExperimental().setVspDefaultsCheckingLevel(VspExperimentalConfigGroup.VspDefaultsCheckingLevel.warn);
 
 		// add this here, otherwise the config-group can not materialize
 		ConfigUtils.addOrGetModule(config, EmissionsConfigGroup.class);
 		ConfigUtils.addOrGetModule(config, SimWrapperConfigGroup.class);
+
+		config.scoring().setScoringParametersAsDefaultSubpopulation(SUBPOP_PERSON);
 
 		return config;
 	}
@@ -134,13 +138,10 @@ public class OpenBerlinScenario extends MATSimApplication {
 	protected void prepareScenario(Scenario scenario) {
 		if (bikeTasteRange != null) prepareUniformBikeTastes(scenario);
 
-		// yyyyyy there should be a scenario checker that checks if we are separating out the subpopulation scoring.
-		// Programmed by Ricardo.  Maybe this is not yet in 8.0-pre, but it should at least exist already in a comment.
-		// kai, oct'26
-
 		// add hbefa link attributes. Shouldn't this go upstream?
 		OsmHbefaMapping.build().addHbefaMappings(scenario.getNetwork() );
 		scenario.addScenarioChecker( new Hbefa41ScenarioChecker());
+		scenario.addScenarioChecker( new VspScenarioCheckerImpl());
 	}
 
 	private void prepareUniformBikeTastes(Scenario scenario) {
@@ -192,13 +193,6 @@ public class OpenBerlinScenario extends MATSimApplication {
 			public void install() {
 				addTravelTimeBinding(TransportMode.ride).to(carTravelTime());
 				addTravelDisutilityFactoryBinding(TransportMode.ride).to(carTravelDisutilityFactoryKey());
-
-				// this is not "freight" the subpopulation but "freight" the mode,
-				// which is used by the upstream germany-wide freight plans, so it has
-				// to be changed there if this is not desired.
-				// small scale commercial traffic uses "car" and "truck"
-				addTravelTimeBinding("freight").to(Key.get(TravelTime.class, Names.named(TransportMode.truck)));
-				addTravelDisutilityFactoryBinding("freight").to(Key.get(TravelDisutilityFactory.class, Names.named(TransportMode.truck)));
 
 				install(new SimWrapperModule());
 				BerlinDashboardProvider dashboardProvider = new BerlinDashboardProvider();
