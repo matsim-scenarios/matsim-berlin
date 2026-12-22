@@ -76,6 +76,13 @@ public class InitLocationChoice implements MATSimAppCommand, PersonAlgorithm {
 
 	private static final Logger log = LogManager.getLogger(InitLocationChoice.class);
 
+	/**
+	 * The distance bounds of a trip are widened until the facilities within them are at least this share of all
+	 * facilities of the activity type that are closer than the upper bound. Seen from central Berlin the share is 4 % and
+	 * more within the covered area, and below 2 % where the bounds only reach its far edge.
+	 */
+	private static final double MIN_SHARE_WITHIN_BOUNDS = 0.03;
+
 	@CommandLine.Option(names = "--input", description = "Path to input population.")
 	private Path input;
 
@@ -276,14 +283,29 @@ public class InitLocationChoice implements MATSimAppCommand, PersonAlgorithm {
 						// Needed for lambda
 						final Coord refCoord = lastCoord;
 
-						// Try to find a facility within the bounds
-						// increase bounds if no facility is found
-						for (Double b : DoubleList.of(1, 1.2, 1.5, 1.8)) {
+						// Try to find a facility within the distance bounds, and widen the bounds as long as they hold too few of
+						// the facilities in reach. Bounds that lie mostly beyond the area covered by facilities only contain
+						// its far edge, which would collect all the long trips. The lower bound drops with each step, down to
+						// zero, so such trips end closer than reported instead.
+						for (Double b : DoubleList.of(1, 1.2, 1.5, 1.8, 1.9, 2)) {
 							List<AttributedActivityFacility> query = facilities.index.get(type).query(MGC.coord2Point(lastCoord).buffer(dist * (b + 0.2)).getEnvelopeInternal());
-							// Distance should be within the bounds
-							List<AttributedActivityFacility> res = query.stream().filter(f -> checkDistanceBound(dist, refCoord, f.getCoord(), b)).toList();
 
-							if (!res.isEmpty()) {
+							double lower = lowerDistanceBound(dist, b);
+							double upper = upperDistanceBound(dist, b);
+
+							List<AttributedActivityFacility> res = new ArrayList<>();
+							int inReach = 0;
+							for (AttributedActivityFacility f : query) {
+								double d = CoordUtils.calcEuclideanDistance(refCoord, f.getCoord());
+								if (d > upper)
+									continue;
+
+								inReach++;
+								if (d >= lower)
+									res.add(f);
+							}
+
+							if (!res.isEmpty() && res.size() >= MIN_SHARE_WITHIN_BOUNDS * inReach) {
 								location = res.get(FacilityIndex.sampleByWeight(res, AttributedActivityFacility::getOtherAttraction, rnd));
 								break;
 							}
@@ -440,16 +462,20 @@ public class InitLocationChoice implements MATSimAppCommand, PersonAlgorithm {
 	 * General logic to filter coordinate within target distance.
 	 */
 	private boolean checkDistanceBound(double target, Coord refCoord, Coord other, double factor) {
-
-		// Constant added to the bounds, needed for trips with low base distance
-		double constant = (factor - 0.95) * 1000;
-
-		// Percentage based bounds
-		double lower = target * 0.8 * (2 - factor) - constant;
-		double upper = target * 1.15 * factor + constant;
-
 		double dist = CoordUtils.calcEuclideanDistance(refCoord, other);
-		return dist >= lower && dist <= upper;
+		return dist >= lowerDistanceBound(target, factor) && dist <= upperDistanceBound(target, factor);
+	}
+
+	/**
+	 * The bounds are a percentage of the target distance, widened by a constant that is needed for trips with low base
+	 * distance.
+	 */
+	private static double lowerDistanceBound(double target, double factor) {
+		return target * 0.8 * (2 - factor) - (factor - 0.95) * 1000;
+	}
+
+	private static double upperDistanceBound(double target, double factor) {
+		return target * 1.15 * factor + (factor - 0.95) * 1000;
 	}
 
 }
