@@ -420,6 +420,90 @@ ggsave("bicycle_speed_elasticities_plot.pdf", elasticities_plot, dpi = 500, w = 
 ggsave("bicycle_speed_elasticities_gt_1.1_only_plot.pdf", elasticities_gt_1.1_plot, dpi = 500, w = 9, h = 9)
 # ggsave("bicycle_speed_elasticities_plot_additional_teleported_runs.pdf", elasticities_plot, dpi = 500, w = 9, h = 9)
 
+############################################ bicycle speed elasticities by distance bin ##################################################
+
+elasticities_by_distance_bin <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/bicycle_speed_elasticity/summary_bicycle_speed_elasticity_by_distance_bin.csv") %>%
+  transmute(
+    distance_bin,
+    run = policy_case,
+    speed_factor = policy_speed_factor,
+    elasticity = as.numeric(elasticity)
+  ) %>%
+  mutate(
+    case = case_when(
+      str_detect(run, "speed-2.98") ~ "fully teleported",
+      str_detect(run, "base-case-ctd") ~ "network routes\n + teleported",
+      str_detect(run, "bike-teleported") ~ "fully teleported",
+      str_detect(run, "qsim") ~ paste0("qsim", str_extract(run, "(?<=pce-)[0-9.]+")),
+      TRUE ~ "Other"
+    ),
+    distance_bin = factor(
+      distance_bin,
+      levels = c("0-1 km", "1-2 km", "2-5 km", "5-10 km", "10-20 km", "20+ km")
+    ),
+    case = factor(case, levels = elasticity_case_levels)
+  )
+
+elasticities_by_distance_bin_gt_1 <- elasticities_by_distance_bin %>%
+  filter(speed_factor > 1)
+
+elasticities_by_distance_bin_plot <- ggplot(
+  elasticities_by_distance_bin_gt_1,
+  aes(x = distance_bin, y = elasticity, fill = case)
+) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.7) +
+  facet_wrap(~ factor(speed_factor), labeller = label_both) +
+  scale_fill_okabe_ito(
+    order = c(1, 2, 3, 4, 5, 6, 7, 8),
+    limits = elasticity_case_levels,
+    drop = FALSE
+  ) +
+  labs(
+    x = "distance bin",
+    y = "bicycle speed elasticity"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(hjust = 0.5, size = 20),
+    axis.title = element_text(size = 21),
+    axis.text = element_text(size = 20),
+    axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+    legend.title = element_text(size = 20),
+    legend.text = element_text(size = 19),
+    plot.margin = margin(5, 5, 5, 5)
+  )
+
+elasticities_by_distance_bin_plot
+ggsave("bicycle_speed_elasticities_by_distance_bin_plot.pdf", elasticities_by_distance_bin_plot, dpi = 500, w = 9, h = 9)
+
+elasticities_by_distance_bin_qsim0.2 <- elasticities_by_distance_bin %>%
+  filter(case == "qsim0.2", speed_factor > 1)
+
+elasticities_by_distance_bin_qsim0.2_plot <- ggplot(
+  elasticities_by_distance_bin_qsim0.2,
+  aes(x = distance_bin, y = elasticity, fill = factor(speed_factor))
+) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.7) +
+  scale_fill_okabe_ito(order = c(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)) +
+  labs(
+    x = "distance bin",
+    y = "bicycle speed elasticity",
+    fill = "speed factor"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(hjust = 0.5, size = 20),
+    axis.title = element_text(size = 21),
+    axis.text = element_text(size = 20),
+    axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+    legend.title = element_text(size = 20),
+    legend.text = element_text(size = 19),
+    plot.margin = margin(5, 5, 5, 5)
+  )
+
+elasticities_by_distance_bin_qsim0.2_plot
+ggsave("bicycle_speed_elasticities_by_distance_bin_qsim0.2_plot.pdf", elasticities_by_distance_bin_qsim0.2_plot, dpi = 500, w = 9, h = 9)
+
 ############################################ avg bicycle network speed per link type ##################################################
 avg_speed_per_road_type_qsim0.0 <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network_study/output-berlin-v6.4-3pct-bike-in-qsim-pce-0.0/analysis/traffic/traffic_stats_by_road_type_daily_bike.csv") %>%
   mutate(case = "qsim0.0") %>% 
