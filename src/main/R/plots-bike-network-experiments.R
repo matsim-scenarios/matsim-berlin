@@ -230,6 +230,7 @@ elasticities_share <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network
     `speed factor` = policy_speed_factor,
     `bike speed [km/h]` = policy_bike_speed_kmh,
     `bike trips` = bike_trips_Policy,
+    `bike trips base` = bike_trips_Base,
     elasticity = as.numeric(elasticity)
   ) %>%
   mutate(
@@ -246,9 +247,14 @@ elasticities_share <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network
     levels = c(
       "fully teleported",
       "network routes\n + teleported",
+      sort(unique(case[str_detect(case, "^qsim")]), method = "radix"),
       setdiff(
         unique(case),
-        c("fully teleported", "network routes\n + teleported")
+        c(
+          "fully teleported",
+          "network routes\n + teleported",
+          unique(case[str_detect(case, "^qsim")])
+        )
       )
     )
   ))
@@ -293,6 +299,9 @@ elasticities_share <- read_csv(file="D:/runs-svn/matsim-berlin/v6.4_bike_network
 elasticities_no_0 <- elasticities_share %>%
   filter(elasticity != 0)
 
+# Keep the case-to-color mapping stable when plots use filtered subsets.
+elasticity_case_levels <- levels(elasticities_share$case)
+
 # elasticities_base_no_routes_no_0 <- elasticities_share_base_no_routes %>%
 #   filter(elasticity != 0)
 
@@ -332,11 +341,11 @@ elasticities_plot <- ggplot(
     group = case
   )
 ) +
-  geom_vline(
-    xintercept = 10.3,
-    linetype = "longdash",
-    linewidth = 1
-  ) +
+  # geom_vline(
+  #   xintercept = 10.3,
+  #   linetype = "longdash",
+  #   linewidth = 1
+  # ) +
   geom_vline(
     xintercept = 10.7,
     linetype = "dashed",
@@ -344,7 +353,11 @@ elasticities_plot <- ggplot(
   ) +
   geom_line(linewidth = 1) +
   geom_point(size = 3) +
-  scale_color_okabe_ito(order = c(1, 2, 3, 4, 5, 6, 7, 8)) +
+  scale_color_okabe_ito(
+    order = c(1, 2, 3, 4, 5, 6, 7, 8),
+    limits = elasticity_case_levels,
+    drop = FALSE
+  ) +
   labs(
     x = "bicycle speed [km/h]",
     y = "bicycle speed elasticity"
@@ -362,63 +375,34 @@ elasticities_plot <- ggplot(
 
 elasticities_plot
 
-# elasticities_plot_base_no_routes <- ggplot(
-#   elasticities_base_no_routes_no_0,
-#   aes(
-#     x = `bike speed [km/h]`,
-#     y = elasticity,
-#     color = case,
-#     group = case
-#   )
-# ) +
-#   geom_vline(
-#     xintercept = 10.3,
-#     linetype = "longdash",
-#     linewidth = 1
-#   ) +
-#   geom_vline(
-#     xintercept = 10.7,
-#     linetype = "dashed",
-#     linewidth = 1
-#   ) +
-#   geom_line(linewidth = 2) +
-#   geom_point(size = 3) +
-#   scale_color_okabe_ito(order = c(1, 2, 3, 4, 5, 6, 7)) +
-#   labs(
-#     x = "bicycle speed [km/h]",
-#     y = "bicycle speed elasticity"
-#   ) +
-#   theme_minimal() +
-#   theme(
-#     plot.title = element_text(hjust = 0.5, size = 20),
-#     axis.title = element_text(size = 21),
-#     axis.text = element_text(size = 20),
-#     axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
-#     legend.title = element_text(size = 20),
-#     legend.text = element_text(size = 19),
-#     plot.margin = margin(5, 5, 5, 5)
-#   )
-# elasticities_plot_base_no_routes
+elasticities_gt_1.1_only <- elasticities_no_0 %>%
+  filter(`speed factor`>=1.1)
 
-elasticities_1.1_only <- elasticities_no_0 %>%
-  filter(`speed factor`==1.1)
-
-elasticities_1.1_plot <- ggplot(
-  elasticities_1.1_only,
+elasticities_gt_1.1_plot <- ggplot(
+  elasticities_gt_1.1_only,
   aes(
     x = `bike speed [km/h]`,
     y = elasticity,
-    fill = case,
+    color = case,
     group = case
   )
 ) +
-  geom_col(width = 0.8, position = position_dodge(width = 0.9)) +
-  scale_fill_okabe_ito(order = c(1, 2, 3, 4, 5, 6, 7, 8)) +
+  # geom_vline(
+  #   xintercept = 10.7,
+  #   linetype = "dashed",
+  #   linewidth = 1
+  # ) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 3) +
+  scale_color_okabe_ito(
+    order = c(1, 2, 3, 4, 5, 6, 7, 8),
+    limits = elasticity_case_levels,
+    drop = FALSE
+  ) +
   labs(
-    x = NULL,
+    x = "bicycle speed [km/h]",
     y = "bicycle speed elasticity"
   ) +
-  scale_x_continuous(breaks = NULL) +
   theme_minimal() +
   theme(
     plot.title = element_text(hjust = 0.5, size = 20),
@@ -430,10 +414,10 @@ elasticities_1.1_plot <- ggplot(
     plot.margin = margin(5, 5, 5, 5)
   )
 
-elasticities_1.1_plot
+elasticities_gt_1.1_plot
 
 ggsave("bicycle_speed_elasticities_plot.pdf", elasticities_plot, dpi = 500, w = 9, h = 9)
-ggsave("bicycle_speed_elasticities_1.1_only_plot.pdf", elasticities_1.1_plot, dpi = 500, w = 9, h = 9)
+ggsave("bicycle_speed_elasticities_gt_1.1_only_plot.pdf", elasticities_gt_1.1_plot, dpi = 500, w = 9, h = 9)
 # ggsave("bicycle_speed_elasticities_plot_additional_teleported_runs.pdf", elasticities_plot, dpi = 500, w = 9, h = 9)
 
 ############################################ avg bicycle network speed per link type ##################################################
